@@ -1,0 +1,383 @@
+/**
+ *  Copyright (C) 2026  The Apoikia authors
+ *
+ *  This file is part of FreeCol.
+ *
+ *  FreeCol is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  FreeCol is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with FreeCol.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package net.sf.freecol.common.model.pop;
+
+import static net.sf.freecol.common.model.pop.Stratum.*;
+
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * The population and stores of one settlement.  Call {@link #step} once a
+ * season.  The model is deterministic: the same orders give the same result.
+ */
+public class Community {
+
+    public enum Season { SPRING, AUTUMN }
+
+    // Rates are per 100 people per season.
+    private static final double FOOD_EATEN = 1.0;
+    private static final double SPRING_YIELD = 0.8;
+    private static final double AUTUMN_YIELD = 2.6;
+    private static final double RAW_YIELD = 6.0;
+    private static final double CRAFT_YIELD = 4.0;
+    private static final double GRAIN_PER_EXPORT = 1.0;
+    /** Goods received for each unit of goods sent abroad. */
+    private static final double BARTER_RATE = 0.8;
+    private static final double SPOILAGE = 0.05;
+
+    private final Map<Stratum, PopGroup> groups = new EnumMap<>(Stratum.class);
+    private final Map<Good, Double> stores = new EnumMap<>(Good.class);
+    private final Map<Good, Double> shortfall = new EnumMap<>(Good.class);
+
+    /** How well the land suits each raw good; the shares sum to 1. */
+    private final Map<Good, Double> resources = new EnumMap<>(Good.class);
+    /** How many people the farmland can employ. */
+    private double farmLand;
+    /** How open the settlement is to trade, 0 (closed) to 1. */
+    private double openness = 0.5;
+    private double levy = 0.0;
+    private double tradeVolume = 0.0;
+
+    public Community(double farmLand) {
+        this.farmLand = farmLand;
+        for (Stratum s : Stratum.values()) groups.put(s, new PopGroup(s));
+        setResources(0.25, 0.25, 0.25, 0.25);
+    }
+
+    /** Set how the land divides between the four raw goods. */
+    public void setResources(double grapes, double olives, double wool,
+                             double clay) {
+        final double total = grapes + olives + wool + clay;
+        if (total <= 0) return;
+        this.resources.put(Good.GRAPES, grapes / total);
+        this.resources.put(Good.OLIVES, olives / total);
+        this.resources.put(Good.WOOL, wool / total);
+        this.resources.put(Good.CLAY, clay / total);
+    }
+
+    public PopGroup getGroup(Stratum s) { return this.groups.get(s); }
+    public double getStore(Good g) { return this.stores.getOrDefault(g, 0.0); }
+    public double getFarmLand() { return this.farmLand; }
+    public double getOpenness() { return this.openness; }
+    public double getTradeVolume() { return this.tradeVolume; }
+    public double getLevy() { return this.levy; }
+
+    public void setOpenness(double openness) {
+        this.openness = Math.max(0.0, Math.min(1.0, openness));
+    }
+
+    public void addPeople(Stratum s, double people) {
+        final PopGroup g = getGroup(s);
+        g.add(people, (s == SLAVES) ? 3.0 : 1.0, 1.0);
+    }
+
+    public void addStore(Good good, double amount) {
+        this.stores.put(good, Math.max(0.0, getStore(good) + amount));
+    }
+
+    public double getPopulation() {
+        return groups.values().stream().mapToDouble(PopGroup::getSize).sum();
+    }
+
+    public double getCitizens() {
+        return groups.values().stream()
+            .filter(g -> g.getStratum().isCitizen())
+            .mapToDouble(PopGroup::getSize).sum();
+    }
+
+    /** @return Militancy averaged over all people, 0 to 10. */
+    public double getUnrest() {
+        final double pop = getPopulation();
+        return (pop <= 0) ? 0.0 : groups.values().stream()
+            .mapToDouble(g -> g.getMilitancy() * g.getSize()).sum() / pop;
+    }
+
+    /** @return The share of the workforce refusing to work. */
+    public double getStrikeShare() {
+        final double pop = getPopulation();
+        return (pop <= 0) ? 0.0 : groups.values().stream()
+            .mapToDouble(g -> g.getStrikeShare() * g.getSize()).sum() / pop;
+    }
+
+    // War
+
+    /** @return The number of hoplites who could be called up. */
+    public double getAvailableHoplites() {
+        // Roughly one in four is a man of fighting age.
+        return 0.25 * (getGroup(FARMERS).getSize()
+            + getGroup(ARISTOCRATS).getSize()) - this.levy;
+    }
+
+    /**
+     * Call men away from their work.  They stay away until disbanded.
+     *
+     * @return The number raised.
+     */
+    public double raiseLevy(double men) {
+        final double n = Math.max(0.0, Math.min(men, getAvailableHoplites()));
+        this.levy += n;
+        return n;
+    }
+
+    /**
+     * Record the dead of a battle.  They are citizens lost for good.
+     *
+     * @return The number killed.
+     */
+    public double takeCasualties(double men) {
+        final double dead = Math.max(0.0, Math.min(men, this.levy));
+        if (dead <= 0) return 0.0;
+        final PopGroup farmers = getGroup(FARMERS);
+        final PopGroup best = getGroup(ARISTOCRATS);
+        final double hoplites = farmers.getSize() + best.getSize();
+        final double farmerShare = farmers.getSize() / hoplites;
+        farmers.remove(dead * farmerShare);
+        best.remove(dead * (1 - farmerShare));
+        this.levy -= dead;
+        // Grief and anger grow with the share of citizens lost.
+        final double blow = 40.0 * dead / Math.max(1.0, getCitizens());
+        groups.values().stream().filter(g -> g.getStratum().isCitizen())
+            .forEach(g -> g.changeMilitancy(blow));
+        return dead;
+    }
+
+    public void disband() {
+        this.levy = 0.0;
+    }
+
+    // The season
+
+    public void step(Season season) {
+        final double strikeFree = 1.0 - getStrikeShare();
+        produce(season);
+        trade();
+        consume();
+        changeMood(strikeFree);
+        changeNumbers();
+        stores.replaceAll((g, v) -> v * (1.0 - SPOILAGE));
+    }
+
+    /** People of a stratum who turn up to work. */
+    private double workers(Stratum s) {
+        final PopGroup g = getGroup(s);
+        double n = g.getSize() * (1.0 - g.getStrikeShare());
+        if (s.isHoplite() && this.levy > 0) {
+            final double h = getGroup(FARMERS).getSize()
+                + getGroup(ARISTOCRATS).getSize();
+            // Levied men leave their household short of a worker.
+            n -= 2.0 * this.levy * g.getSize() / h;
+        }
+        return Math.max(0.0, n);
+    }
+
+    private void produce(Season season) {
+        // Farmers, locals and slaves work the land first, thetes if room.
+        double room = this.farmLand;
+        double onLand = 0.0, spare = 0.0;
+        for (Stratum s : new Stratum[] { FARMERS, HELLENISED, SLAVES, THETES }) {
+            final double n = workers(s);
+            final double used = Math.min(n, room);
+            room -= used;
+            onLand += used;
+            spare += n - used;
+        }
+        // Keep some hands for cash crops when grain is plentiful.
+        final double need = getPopulation() / 100 * FOOD_EATEN;
+        final double cropShare = (getStore(Good.GRAIN) > 2 * need) ? 0.4 : 0.2;
+        spare += onLand * cropShare;
+        onLand *= 1.0 - cropShare;
+        addStore(Good.GRAIN, onLand / 100
+            * ((season == Season.AUTUMN) ? AUTUMN_YIELD : SPRING_YIELD));
+
+        final Good[] raws = { Good.GRAPES, Good.OLIVES, Good.WOOL, Good.CLAY };
+        for (Good raw : raws) {
+            addStore(raw, spare * this.resources.get(raw) / 100 * RAW_YIELD);
+        }
+        double capacity = (workers(ARTISANS) + workers(METICS)) / 100
+            * CRAFT_YIELD;
+        final double stock = java.util.Arrays.stream(raws)
+            .mapToDouble(this::getStore).sum();
+        final double used = (stock <= 0) ? 0.0 : Math.min(1.0, capacity / stock);
+        for (Good raw : raws) {
+            final double made = getStore(raw) * used;
+            addStore(raw, -made);
+            addStore(raw.getProduct(), made);
+        }
+    }
+
+    /**
+     * Barter surplus finished goods for those the settlement lacks, and
+     * for grain with whatever is left over.
+     */
+    private void trade() {
+        this.tradeVolume = 0.0;
+        final Good[] finished = { Good.WINE, Good.OIL,
+                                  Good.TEXTILES, Good.POTTERY };
+        double credit = 0.0;
+        for (Good g : finished) {
+            final double surplus = getStore(g) - demand(g);
+            if (surplus <= 0) continue;
+            final double out = surplus * this.openness;
+            addStore(g, -out);
+            credit += out;
+        }
+        this.tradeVolume = credit;
+        double lacking = 0.0;
+        for (Good g : finished) lacking += Math.max(0, demand(g) - getStore(g));
+        if (lacking > 0) {
+            final double share = Math.min(1.0, credit * BARTER_RATE / lacking);
+            for (Good g : finished) {
+                addStore(g, share * Math.max(0, demand(g) - getStore(g)));
+            }
+            credit -= share * lacking / BARTER_RATE;
+        }
+        addStore(Good.GRAIN, Math.max(0.0, credit) * GRAIN_PER_EXPORT);
+    }
+
+    private double demand(Good good) {
+        return groups.values().stream().mapToDouble(g -> g.getSize() / 100
+            * g.getStratum().getComforts().getOrDefault(good, 0.0)).sum();
+    }
+
+    private void consume() {
+        shortfall.clear();
+        final Map<Stratum, Double> food = new EnumMap<>(Stratum.class);
+        for (Stratum s : Stratum.values()) {
+            final double want = getGroup(s).getSize() / 100 * FOOD_EATEN;
+            final double got = Math.min(want, getStore(Good.GRAIN));
+            addStore(Good.GRAIN, -got);
+            food.put(s, (want <= 0) ? 1.0 : got / want);
+        }
+        for (Stratum s : Stratum.values()) {
+            final PopGroup p = getGroup(s);
+            double wanted = 0.0, received = 0.0;
+            for (Map.Entry<Good, Double> e : s.getComforts().entrySet()) {
+                final double want = p.getSize() / 100 * e.getValue();
+                final double got = Math.min(want, getStore(e.getKey()));
+                addStore(e.getKey(), -got);
+                wanted += want;
+                received += got;
+                shortfall.merge(e.getKey(), want - got, Double::sum);
+            }
+            p.setNeeds(food.get(s), (wanted <= 0) ? 1.0 : received / wanted);
+        }
+    }
+
+    private void changeMood(double strikeFree) {
+        final double crowding = landlessShare();
+        // Friction grows with the share of people who are newcomers.
+        final double strangers = getGroup(METICS).getSize()
+            / Math.max(1.0, getPopulation());
+        for (PopGroup g : groups.values()) {
+            if (g.getSize() <= 0) continue;
+            // Hunger hurts most; comforts soothe or gall; anger cools.
+            double d = 3.0 * (1.0 - g.getFoodMet())
+                + 0.5 * (0.5 - g.getComfortMet())
+                - 0.1 * g.getMilitancy() / 2.0;
+            switch (g.getStratum()) {
+            case THETES:
+                // Newcomers compete for work and land is short.
+                d += 0.4 * crowding + 1.2 * strangers;
+                break;
+            case FARMERS:
+                d += 0.8 * Math.max(0.0, strangers - 0.15);
+                break;
+            case SLAVES:
+                d += 0.2;
+                break;
+            case METICS:
+                // The more of them there are, the more citizenship matters.
+                d += 0.02 * g.getConsciousness() + 0.6 * strangers;
+                break;
+            case ARISTOCRATS:
+                // New wealth and new people threaten old standing.
+                d += 0.15 * this.openness + 0.8 * strangers;
+                break;
+            default:
+                break;
+            }
+            g.changeMilitancy(d);
+            g.changeConsciousness(0.03 * this.openness
+                + ((g.getMilitancy() > 5) ? 0.1 : 0.0) - 0.01);
+        }
+    }
+
+    /** @return The share of thetes with no land to work. */
+    private double landlessShare() {
+        final double thetes = getGroup(THETES).getSize();
+        final double onLand = getGroup(FARMERS).getSize()
+            + getGroup(HELLENISED).getSize() + getGroup(SLAVES).getSize();
+        return (thetes <= 0) ? 0.0 : Math.max(0.0, Math.min(1.0,
+            (onLand + thetes - this.farmLand) / thetes));
+    }
+
+    private void changeNumbers() {
+        // Births and hunger
+        for (PopGroup g : groups.values()) {
+            if (g.getFoodMet() >= 0.95) {
+                if (g.getStratum() != SLAVES) {
+                    g.add(g.getSize() * 0.004,
+                          g.getMilitancy(), g.getConsciousness());
+                }
+            } else {
+                g.remove(g.getSize() * 0.03 * (1.0 - g.getFoodMet()));
+            }
+        }
+        // Rise and fall between strata
+        final PopGroup farmers = getGroup(FARMERS);
+        if (farmers.getFoodMet() < 0.8) move(FARMERS, THETES, 0.03);
+        if (farmers.getComfortMet() > 0.8) move(FARMERS, ARISTOCRATS, 0.001);
+        if (getGroup(THETES).getComfortMet() > 0.6 && landlessShare() <= 0) {
+            move(THETES, FARMERS, 0.01);
+        }
+        if (getGroup(ARTISANS).getComfortMet() < 0.2) {
+            move(ARTISANS, THETES, 0.01);
+        }
+        if (getGroup(HELLENISED).getComfortMet() > 0.6) {
+            move(HELLENISED, METICS, 0.005);
+        }
+        // Trade draws newcomers, who unsettle the poor
+        final double newcomers = Math.min(this.tradeVolume * 1.0,
+                                          getPopulation() * 0.01);
+        if (newcomers > 0) {
+            getGroup(METICS).add(newcomers, 1.0, 2.0);
+            getGroup(THETES).changeMilitancy(40.0 * newcomers
+                / Math.max(1.0, getPopulation()));
+        }
+        // Slaves who can bear no more run away
+        final PopGroup slaves = getGroup(SLAVES);
+        if (slaves.getMilitancy() >= 8) slaves.remove(slaves.getSize() * 0.02);
+    }
+
+    private void move(Stratum from, Stratum to, double share) {
+        final PopGroup a = getGroup(from);
+        final double n = a.remove(a.getSize() * share);
+        getGroup(to).add(n, a.getMilitancy(), a.getConsciousness());
+    }
+
+    /** @return The comfort most short last season, or null. */
+    public Good getMostWanted() {
+        return shortfall.entrySet().stream()
+            .filter(e -> e.getValue() > 0.01)
+            .max(Map.Entry.comparingByValue())
+            .map(Map.Entry::getKey).orElse(null);
+    }
+}

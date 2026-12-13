@@ -28,6 +28,7 @@ public class AllTests {
     public static Test suite() {
         TestSuite suite = new TestSuite("Test for net.sf.freecol.common.model");
         suite.addTestSuite(SpecificationTest.class);
+        suite.addTestSuite(net.sf.freecol.common.model.pop.PopulationTest.class);
         //$JUnit-BEGIN$
         suite.addTestSuite(BaseCostDeciderTest.class);
         suite.addTestSuite(BuildingTest.class);
