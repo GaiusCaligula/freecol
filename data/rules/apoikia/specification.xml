@@ -8,4 +8,46 @@
     Override or delete entries here as the conversion progresses.
 -->
 <freecol-specification id="apoikia" version="0.1" extends="freecol">
+
+  <nations>
+    <!-- The colonial powers of the standard rules -->
+    <delete id="model.nation.dutch"/>
+    <delete id="model.nation.dutchREF"/>
+    <delete id="model.nation.french"/>
+    <delete id="model.nation.frenchREF"/>
+    <delete id="model.nation.english"/>
+    <delete id="model.nation.englishREF"/>
+    <delete id="model.nation.spanish"/>
+    <delete id="model.nation.spanishREF"/>
+    <delete id="model.nation.portuguese"/>
+    <delete id="model.nation.portugueseREF"/>
+    <delete id="model.nation.swedish"/>
+    <delete id="model.nation.swedishREF"/>
+    <delete id="model.nation.danish"/>
+    <delete id="model.nation.danishREF"/>
+    <delete id="model.nation.russian"/>
+    <delete id="model.nation.russianREF"/>
+
+    <!-- The playable poleis -->
+    <nation id="model.nation.miletus" color="0x7b2d8e"
+            nation-type="model.nationType.immigration" selectable="true"
+            preferred-latitude="-40" ref="model.nation.miletusREF"/>
+    <nation id="model.nation.miletusREF" color="0xffffff"
+            nation-type="model.nationType.ref"/>
+    <nation id="model.nation.corinth" color="0xc1440e"
+            nation-type="model.nationType.trade" selectable="true"
+            preferred-latitude="-37" ref="model.nation.corinthREF"/>
+    <nation id="model.nation.corinthREF" color="0xffffff"
+            nation-type="model.nationType.ref"/>
+    <nation id="model.nation.chalcis" color="0x8c6d2f"
+            nation-type="model.nationType.conquest" selectable="true"
+            preferred-latitude="-19" ref="model.nation.chalcisREF"/>
+    <nation id="model.nation.chalcisREF" color="0xffffff"
+            nation-type="model.nationType.ref"/>
+    <nation id="model.nation.phocaea" color="0x1f6fb2"
+            nation-type="model.nationType.naval" selectable="true"
+            preferred-latitude="-53" ref="model.nation.phocaeaREF"/>
+    <nation id="model.nation.phocaeaREF" color="0xffffff"
+            nation-type="model.nationType.ref"/>
+  </nations>
 </freecol-specification>

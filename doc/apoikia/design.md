@@ -51,3 +51,15 @@ First assessment, to be confirmed against the code as each system is built.
 - What map: the whole Mediterranean and Black Sea, or generated coasts?
 - What is the metropolis' role, in place of Europe and the Crown?
 - How does a game end, or get won, in 480 BC?
+
+## Playable poleis (first pass)
+
+| Polis | Advantage (inherited from FreeCol) | Leader |
+|---|---|---|
+| Miletus | Immigration | Thrasybulus |
+| Corinth | Trade | Periander |
+| Chalcis | Conquest | Amphidamas |
+| Phocaea | Naval | Dionysius |
+
+The leaders come from different dates and are placeholders until the game
+has a timeline. Emblems are placeholder letter discs.
