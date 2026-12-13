@@ -77,3 +77,28 @@ has a timeline. Emblems are placeholder letter discs.
 
 750 to 480 BC, spring and autumn turns, 540 turns in all. Negative years
 are shown as BC. Founding-father weights change in 660 and 570 BC.
+
+## Goods and units (renamed, same rules)
+
+| FreeCol | Apoikia |
+|---|---|
+| Sugar, rum | Grapes, wine |
+| Tobacco, cigars | Olives, oil |
+| Cotton, cloth | Wool, textiles |
+| Furs, coats | Clay, pottery |
+| Muskets | Arms and armour |
+| Lumber | Timber |
+| Crosses, bells | Offerings, counsel |
+| Caravel, merchantman | Penteconter, roundship |
+| Frigate | Trireme |
+| Soldier, dragoon | Hoplite, horseman |
+| Artillery | Battering ram |
+
+The full list is in `data/rules/apoikia/RulesetMessages.properties`, whose
+entries replace standard names only while an Apoikia game is loaded.
+
+Still to do: artwork, descriptive texts, terrain that suits the new goods
+(clay still comes from forests), and dates for later units such as the
+trireme.
+
+Undecided: whether and how to represent slavery and the slave trade.

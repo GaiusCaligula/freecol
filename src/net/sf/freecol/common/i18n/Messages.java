@@ -114,6 +114,16 @@ public class Messages {
      */
     private static final Map<String, String> messageBundle = new HashMap<>();
 
+    /** Optional file in a ruleset renaming things while it is in play. */
+    public static final String RULESET_MESSAGES_FILE
+        = "RulesetMessages.properties";
+
+    /** The ruleset whose renames are in force, or null. */
+    private static String rulesetId = null;
+
+    /** The values replaced by the current ruleset, null where absent. */
+    private static final Map<String, String> replaced = new HashMap<>();
+
     /**
      * A map with Selector values and the tag keys used in choice
      * formats.
@@ -152,6 +162,7 @@ public class Messages {
      */
     public static void loadMessageBundle(Locale locale) {
         messageBundle.clear(); // Reset the message bundle.
+        replaced.clear();
 
         if (!NumberRules.isInitialized()) {
             // attempt to read grammatical rules
@@ -201,6 +212,44 @@ public class Messages {
                 } finally {
                     try { is.close(); } catch (IOException x) {}
                 }
+            }
+        }
+        applyRulesetMessages(rulesetId); // Survive a change of locale
+    }
+
+    /**
+     * Apply the renames of the ruleset in play, undoing those of any
+     * previous one.
+     *
+     * Unlike the ordinary ruleset messages, which are loaded for all
+     * rulesets together, these may replace standard names.
+     *
+     * @param id The ruleset identifier, or null to restore the
+     *     standard names.
+     */
+    public static void applyRulesetMessages(String id) {
+        for (Map.Entry<String, String> e : replaced.entrySet()) {
+            if (e.getValue() == null) {
+                messageBundle.remove(e.getKey());
+            } else {
+                messageBundle.put(e.getKey(), e.getValue());
+            }
+        }
+        replaced.clear();
+        rulesetId = id;
+        if (id == null) return;
+
+        for (FreeColModFile fctf : FreeColRules.getRulesList()) {
+            if (!id.equals(fctf.getId())) continue;
+            final Map<String, String> before = new HashMap<>(messageBundle);
+            try {
+                loadMessages(fctf.getInputStream(RULESET_MESSAGES_FILE));
+            } catch (IOException ioe) {
+                return; // Most rulesets have none
+            }
+            for (Map.Entry<String, String> e : messageBundle.entrySet()) {
+                final String old = before.get(e.getKey());
+                if (!e.getValue().equals(old)) replaced.put(e.getKey(), old);
             }
         }
     }

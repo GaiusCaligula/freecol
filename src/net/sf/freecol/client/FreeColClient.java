@@ -510,6 +510,8 @@ public final class FreeColClient {
      */
     public void setGame(Game game) {
         this.game = game;
+        Messages.applyRulesetMessages((game == null) ? null
+            : game.getSpecification().getId());
     }
 
     /**
