@@ -9,7 +9,68 @@
 -->
 <freecol-specification id="apoikia" version="0.1" extends="freecol">
 
+  <indian-nation-types>
+    <!-- The peoples of the standard rules -->
+    <delete id="model.nationType.inca"/>
+    <delete id="model.nationType.aztec"/>
+    <delete id="model.nationType.arawak"/>
+    <delete id="model.nationType.cherokee"/>
+    <delete id="model.nationType.iroquois"/>
+    <delete id="model.nationType.sioux"/>
+    <delete id="model.nationType.apache"/>
+    <delete id="model.nationType.tupi"/>
+
+    <indian-nation-type id="model.nationType.scythian" extends="camp"
+                        number-of-settlements="average" aggression="average">
+      <skill id="model.unit.expertFarmer" probability="20"/>
+      <skill id="model.unit.seasonedScout" probability="10"/>
+      <skill id="model.unit.expertFurTrapper" probability="10"/>
+      <region id="model.region.north" />
+    </indian-nation-type>
+    <indian-nation-type id="model.nationType.thracian" extends="village"
+                        number-of-settlements="average" aggression="high">
+      <skill id="model.unit.expertSilverMiner" probability="20"/>
+      <skill id="model.unit.expertOreMiner" probability="10"/>
+      <skill id="model.unit.expertLumberJack" probability="10"/>
+      <region id="model.region.northEast" />
+    </indian-nation-type>
+    <indian-nation-type id="model.nationType.sicel" extends="village"
+                        number-of-settlements="average" aggression="low">
+      <skill id="model.unit.expertFarmer" probability="20"/>
+      <skill id="model.unit.expertFisherman" probability="10"/>
+      <skill id="model.unit.masterSugarPlanter" probability="3"/>
+      <region id="model.region.south" />
+    </indian-nation-type>
+    <indian-nation-type id="model.nationType.gaul" extends="village"
+                        number-of-settlements="average" aggression="average">
+      <skill id="model.unit.expertOreMiner" probability="20"/>
+      <skill id="model.unit.expertLumberJack" probability="10"/>
+      <skill id="model.unit.expertFurTrapper" probability="10"/>
+      <region id="model.region.northWest" />
+    </indian-nation-type>
+  </indian-nation-types>
+
   <nations>
+    <!-- The peoples of the standard rules -->
+    <delete id="model.nation.inca"/>
+    <delete id="model.nation.aztec"/>
+    <delete id="model.nation.arawak"/>
+    <delete id="model.nation.cherokee"/>
+    <delete id="model.nation.iroquois"/>
+    <delete id="model.nation.sioux"/>
+    <delete id="model.nation.apache"/>
+    <delete id="model.nation.tupi"/>
+
+    <!-- Local peoples -->
+    <nation id="model.nation.scythian" color="0xb8860b"
+            nation-type="model.nationType.scythian"/>
+    <nation id="model.nation.thracian" color="0x8b1a1a"
+            nation-type="model.nationType.thracian"/>
+    <nation id="model.nation.sicel" color="0x2e7d32"
+            nation-type="model.nationType.sicel"/>
+    <nation id="model.nation.gaul" color="0x00838f"
+            nation-type="model.nationType.gaul"/>
+
     <!-- The colonial powers of the standard rules -->
     <delete id="model.nation.dutch"/>
     <delete id="model.nation.dutchREF"/>
@@ -50,4 +111,26 @@
     <nation id="model.nation.phocaeaREF" color="0xffffff"
             nation-type="model.nationType.ref"/>
   </nations>
+
+  <options>
+    <optionGroup id="gameOptions">
+      <optionGroup id="gameOptions.years">
+        <!-- Negative years are BC.  Two seasons a year from the start. -->
+        <integerOption id="model.option.startingYear"
+                       value="-750" minimumValue="-750" maximumValue="-480" />
+        <integerOption id="model.option.seasonYear"
+                       value="-750" minimumValue="-750" maximumValue="-480" />
+        <integerOption id="model.option.mandatoryColonyYear"
+                       value="-700" minimumValue="-750" maximumValue="-480" />
+        <integerOption id="model.option.lastYear"
+                       value="-480" minimumValue="-750" maximumValue="-480" />
+        <integerOption id="model.option.lastColonialYear"
+                       value="-480" minimumValue="-750" maximumValue="-480" />
+        <!-- The turn of spring 500 BC. -->
+        <integerOption id="model.option.independenceTurn"
+                       value="501" minimumValue="308" />
+        <textOption id="model.option.ages" defaultValue="-660,-570" />
+      </optionGroup>
+    </optionGroup>
+  </options>
 </freecol-specification>

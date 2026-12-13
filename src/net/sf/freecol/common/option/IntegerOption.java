@@ -260,11 +260,13 @@ public class IntegerOption extends AbstractOption<Integer> {
      */
     @Override
     protected void readAttributes(FreeColXMLReader xr) throws XMLStreamException {
-        super.readAttributes(xr);
-
+        // Read the limits first, as reading the value clamps it to them,
+        // and an overriding ruleset may widen or move the range.
         maximumValue = xr.getAttribute(MAXIMUM_VALUE_TAG, Integer.MAX_VALUE);
 
         minimumValue = xr.getAttribute(MINIMUM_VALUE_TAG, Integer.MIN_VALUE);
+
+        super.readAttributes(xr);
         
         stepSize = xr.getAttribute(STEP_SIZE_TAG, 0);
         

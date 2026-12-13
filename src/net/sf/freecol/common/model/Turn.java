@@ -215,7 +215,13 @@ public class Turn {
             t.addName(NameCache.getSeasonName(season));
             t.addName(" ");
         }
-        t.addName(Integer.toString(getTurnYear(turn)));
+        final int year = getTurnYear(turn);
+        if (year < 0) {
+            t.addStringTemplate(StringTemplate.template("model.turn.yearBC")
+                .addName("%year%", Integer.toString(-year)));
+        } else {
+            t.addName(Integer.toString(year));
+        }
         return t;
     }
 
@@ -244,7 +250,8 @@ public class Turn {
      */
     public String getSaveGameSuffix() {
         final int season = getSeason();
-        String result = String.valueOf(getYear());
+        final int year = getYear();
+        String result = (year < 0) ? -year + "BC" : String.valueOf(year);
         if (season >= 0) {
             final int SeasonNumberDigits = String.valueOf(getSeasonNumber()).length(); // for leading zeroes
             result += "_" + String.format("%0"+String.valueOf(SeasonNumberDigits)+"d", season+1)

@@ -63,3 +63,17 @@ First assessment, to be confirmed against the code as each system is built.
 
 The leaders come from different dates and are placeholders until the game
 has a timeline. Emblems are placeholder letter discs.
+
+## Local peoples (first pass)
+
+| People | Settlements | Aggression | Teaches (existing FreeCol skills) |
+|---|---|---|---|
+| Scythians | camps | average | farming, scouting, trapping |
+| Thracians | villages | high | silver and ore mining, lumber |
+| Sicels | villages | low | farming, fishing, planting |
+| Gauls | villages | average | ore mining, lumber, trapping |
+
+## Calendar
+
+750 to 480 BC, spring and autumn turns, 540 turns in all. Negative years
+are shown as BC. Founding-father weights change in 660 and 570 BC.
