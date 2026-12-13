@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Apoikia: a total conversion of FreeCol.
+    Licensed under the GNU General Public License, version 2 or later,
+    like FreeCol itself.
+
+    Starting point: inherits everything from the "freecol" rules.
+    Override or delete entries here as the conversion progresses.
+-->
+<freecol-specification id="apoikia" version="0.1" extends="freecol">
+</freecol-specification>
