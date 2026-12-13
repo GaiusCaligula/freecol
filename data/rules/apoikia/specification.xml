@@ -114,6 +114,11 @@
 
   <options>
     <optionGroup id="gameOptions">
+      <optionGroup id="gameOptions.colony">
+        <!-- Settlements have social groups. -->
+        <booleanOption id="model.option.populationGroups"
+                       defaultValue="true"/>
+      </optionGroup>
       <optionGroup id="gameOptions.years">
         <!-- Negative years are BC.  Two seasons a year from the start. -->
         <integerOption id="model.option.startingYear"

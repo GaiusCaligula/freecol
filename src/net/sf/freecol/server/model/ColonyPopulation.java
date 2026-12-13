@@ -1,0 +1,142 @@
+/**
+ *  Copyright (C) 2026  The Apoikia authors
+ *
+ *  This file is part of FreeCol.
+ *
+ *  FreeCol is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  FreeCol is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with FreeCol.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+package net.sf.freecol.server.model;
+
+import static net.sf.freecol.common.model.pop.Stratum.*;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.sf.freecol.common.model.Colony;
+import net.sf.freecol.common.model.GoodsType;
+import net.sf.freecol.common.model.ModelMessage;
+import net.sf.freecol.common.model.ModelMessage.MessageType;
+import net.sf.freecol.common.model.Specification;
+import net.sf.freecol.common.model.Tile;
+import net.sf.freecol.common.model.Unit;
+import net.sf.freecol.common.model.pop.Community;
+import net.sf.freecol.common.model.pop.Good;
+import net.sf.freecol.common.model.pop.Stratum;
+import net.sf.freecol.common.option.BooleanOption;
+import net.sf.freecol.common.networking.ChangeSet;
+
+
+/**
+ * Connects the population model to the colonies of a game.
+ */
+final class ColonyPopulation {
+
+    public static final String OPTION = "model.option.populationGroups";
+
+    /** Farmers employed per unit of grain a surrounding tile can give. */
+    private static final double LAND_PER_GRAIN = 40.0;
+
+    static boolean isEnabled(Specification spec) {
+        return spec.hasOption(OPTION, BooleanOption.class)
+            && spec.getBoolean(OPTION);
+    }
+
+    /** Run one season for a colony, founding its groups if need be. */
+    static void csNewSeason(Colony colony, ChangeSet cs) {
+        Community community = colony.getCommunity();
+        final boolean founding = community == null;
+        if (founding) {
+            community = survey(colony);
+            colony.setCommunity(community);
+        }
+
+        final List<String> present = new ArrayList<>();
+        for (Unit u : colony.getUnitList()) {
+            present.add(u.getId());
+            community.addColonist(u.getId(), household(u));
+        }
+        community.retainColonists(present);
+        if (founding) {
+            community.addStore(Good.GRAIN, community.getPopulation() / 50);
+        }
+
+        final int before = level(community.getStrikeShare());
+        community.step((colony.getGame().getTurn().getSeason() == 1)
+            ? Community.Season.AUTUMN : Community.Season.SPRING);
+        final int after = level(community.getStrikeShare());
+        if (after != before) {
+            final String key = (after > before)
+                ? ((after == 2) ? "model.colony.popParalysed"
+                    : "model.colony.popStrike")
+                : ((after == 0) ? "model.colony.popCalm"
+                    : "model.colony.popStrike");
+            cs.addMessage(colony.getOwner(),
+                new ModelMessage(MessageType.WARNING, key, colony)
+                    .addName("%colony%", colony.getName())
+                    .addAmount("%percent%", (int)Math.round(100
+                            * community.getStrikeShare())));
+        }
+    }
+
+    /** How serious a share of people refusing to work is. */
+    private static int level(double strikeShare) {
+        return (strikeShare >= 0.25) ? 2 : (strikeShare >= 0.05) ? 1 : 0;
+    }
+
+    /** The rank of a colonist's household, or null for a mixed one. */
+    private static Stratum household(Unit unit) {
+        switch (unit.getType().getSuffix()) {
+        case "indianConvert":
+            return HELLENISED;
+        case "indenturedServant":
+        case "pettyCriminal":
+            return THETES;
+        default:
+            return null;
+        }
+    }
+
+    /** Judge the land around a colony. */
+    private static Community survey(Colony colony) {
+        final Specification spec = colony.getSpecification();
+        final Tile centre = colony.getTile();
+        final List<Tile> tiles = new ArrayList<>();
+        tiles.add(centre);
+        for (Tile t : centre.getSurroundingTiles(1)) tiles.add(t);
+
+        double grain = 0;
+        for (Tile t : tiles) {
+            grain += potential(spec, t, "model.goods.grain")
+                + 0.5 * potential(spec, t, "model.goods.fish");
+        }
+        final Community c = new Community(Math.max(200.0,
+                grain * LAND_PER_GRAIN));
+        double[] raw = new double[4];
+        final Good[] goods = { Good.GRAPES, Good.OLIVES, Good.WOOL, Good.CLAY };
+        for (int i = 0; i < goods.length; i++) {
+            for (Tile t : tiles) {
+                raw[i] += potential(spec, t, goods[i].getGoodsId());
+            }
+        }
+        c.setResources(raw[0], raw[1], raw[2], raw[3]);
+        return c;
+    }
+
+    private static int potential(Specification spec, Tile tile,
+                                 String goodsId) {
+        final GoodsType type = spec.getGoodsType(goodsId);
+        return tile.getType().getPotentialProduction(type, null);
+    }
+}

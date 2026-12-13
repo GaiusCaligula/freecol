@@ -61,6 +61,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
+import java.util.Locale;
+import net.sf.freecol.common.model.pop.Community;
+import net.sf.freecol.common.model.pop.PopGroup;
+import net.sf.freecol.common.model.pop.Polis;
+import net.sf.freecol.common.model.pop.Stratum;
+import net.sf.freecol.common.option.BooleanOption;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.ComponentInputMap;
@@ -163,6 +169,8 @@ public final class ColonyPanel extends PortPanel
             .withButtonStyle(ButtonStyle.SIMPLE);
 
     // Only present in debug mode
+    private final JButton populationButton
+        = new FreeColButton(Messages.message("colonyPanel.population"));
     private JButton setGoodsButton = null;
     private JButton traceWorkButton = null;
 
@@ -862,6 +870,15 @@ public final class ColonyPanel extends PortPanel
         add(warehouseScroll, "span, split, height 48:, grow, gap 0 0 0 0, sgy bottomRow");
         
         add(wrapWithBorder(warehouseButton), "height 48:, growy, gap 0 0 0 0, sgy bottomRow");
+        if (getSpecification().hasOption("model.option.populationGroups",
+                                         BooleanOption.class)
+            && getSpecification().getBoolean("model.option.populationGroups")) {
+            for (ActionListener al : populationButton.getActionListeners()) {
+                populationButton.removeActionListener(al);
+            }
+            populationButton.addActionListener(ae -> showPopulation());
+            add(wrapWithBorder(populationButton), "height 48:, growy, gap 0 0 0 0, sgy bottomRow");
+        }
         
         if (setGoodsButton != null) {
             add(wrapWithBorder(setGoodsButton), "height 48:, growy, gap 0 0 0 0, sgy bottomRow");
@@ -2822,4 +2839,55 @@ public final class ColonyPanel extends PortPanel
             target.dispatchEvent(targetEvent);
         }
     };
+
+    /** Show the social groups of this colony and the polis's politics. */
+    private void showPopulation() {
+        final Community community = getColony().getCommunity();
+        final StringTemplate text = StringTemplate.label("\n")
+            .addStringTemplate(StringTemplate
+                .template("colonyPanel.population.title")
+                .addName("%colony%", getColony().getName()));
+        if (community == null) {
+            text.addStringTemplate(StringTemplate
+                .key("colonyPanel.population.none"));
+        } else {
+            for (Stratum s : Stratum.values()) {
+                final PopGroup g = community.getGroup(s);
+                if (g.getSize() < 0.5) continue;
+                text.addStringTemplate(StringTemplate
+                    .template("colonyPanel.population.group")
+                    .addStringTemplate("%group%", StringTemplate.key("model.stratum."
+                        + s.name().toLowerCase(Locale.US)))
+                    .addName("%size%", whole(g.getSize()))
+                    .addName("%militancy%", tenth(g.getMilitancy()))
+                    .addName("%awareness%", tenth(g.getConsciousness()))
+                    .addName("%food%", whole(100 * g.getFoodMet()))
+                    .addName("%comfort%", whole(100 * g.getComfortMet())));
+            }
+            text.addStringTemplate(StringTemplate
+                .template("colonyPanel.population.total")
+                .addName("%size%", whole(community.getPopulation()))
+                .addName("%strike%", whole(100 * community.getStrikeShare()))
+                .addName("%trade%", tenth(community.getTradeVolume())));
+
+            final Polis polis = new Polis();
+            for (Colony c : getColony().getOwner().getColonyList()) {
+                if (c.getCommunity() != null) polis.add(c.getCommunity());
+            }
+            text.addStringTemplate(StringTemplate
+                .template("colonyPanel.population.polis")
+                .addStringTemplate("%faction%", StringTemplate.key("model.faction."
+                    + polis.getDominantFaction().name().toLowerCase(Locale.US)))
+                .addName("%war%", whole(100 * polis.getWarSupport())));
+        }
+        getGUI().showInformationPanel(text);
+    }
+
+    private static String whole(double v) {
+        return String.valueOf(Math.round(v));
+    }
+
+    private static String tenth(double v) {
+        return String.format(Locale.US, "%.1f", v);
+    }
 }

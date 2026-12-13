@@ -1,8 +1,10 @@
 # Population model
 
 The aim is for population groups to replace FreeCol's individual colonists.
-**The game does not use this model yet.** It lives in
-`net.sf.freecol.common.model.pop` and can be run on its own:
+In an Apoikia game each settlement now has groups that are saved, update
+every turn, warn of strikes and can be viewed with the **Population** button
+on the colony screen. **They do not yet affect production or combat.** The
+model lives in `net.sf.freecol.common.model.pop` and can also run alone:
 
     java -cp FreeCol.jar net.sf.freecol.tools.PopulationSimulator
 
@@ -37,18 +39,27 @@ overall war support.
 
 All figures are first guesses for tuning, not historical estimates.
 
+## In the game, for now
+
+- Each colonist unit that joins a settlement brings a household of 100
+  people, and takes 100 away on leaving.
+- The surrounding land sets how many can farm and which raw goods there are.
+- The groups keep their own stores, separate from the colony's warehouse.
+- Trade is a fixed, moderate openness that the player cannot yet change.
+- Nothing creates slaves or raises levies yet.
+- Games saved before this change do not gain groups.
+
 ## Known weaknesses
 
 - Food is rarely short, so spring and autumn campaigns come out almost the
   same.
-- Slaves who receive their textiles are entirely content.
 - No revolt, civil strife or events yet, and no perceived threat or
   splendour.
 
 ## Stages
 
 1. Model and tests (done).
-2. Settlements hold groups and save them; the model runs each turn.
+2. Settlements hold groups and save them; the model runs each turn (done).
 3. Groups take over production from colonist units.
 4. New colony screen.
 5. Hoplite levies replace soldier units in combat.

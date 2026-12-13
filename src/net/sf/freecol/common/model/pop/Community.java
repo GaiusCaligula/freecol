@@ -21,8 +21,16 @@ package net.sf.freecol.common.model.pop;
 
 import static net.sf.freecol.common.model.pop.Stratum.*;
 
+import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
+
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
+import javax.xml.stream.XMLStreamWriter;
 
 /**
  * The population and stores of one settlement.  Call {@link #step} once a
@@ -55,6 +63,16 @@ public class Community {
     private double openness = 0.5;
     private double levy = 0.0;
     private double tradeVolume = 0.0;
+    /** The colonist units already counted into the population. */
+    private final Set<String> colonists = new LinkedHashSet<>();
+
+    /** People brought by each colonist unit. */
+    public static final double HOUSEHOLD = 100.0;
+
+    public static final String TAG = "community";
+    private static final String GROUP_TAG = "popGroup";
+    private static final String STORE_TAG = "popStore";
+    private static final String COLONIST_TAG = "popColonist";
 
     public Community(double farmLand) {
         this.farmLand = farmLand;
@@ -115,6 +133,112 @@ public class Community {
         final double pop = getPopulation();
         return (pop <= 0) ? 0.0 : groups.values().stream()
             .mapToDouble(g -> g.getStrikeShare() * g.getSize()).sum() / pop;
+    }
+
+    // Colonists, while the game still has individual colonist units
+
+    /**
+     * Note a colonist unit and bring its household in if it is new.
+     *
+     * @param id The unit identifier.
+     * @param kind The stratum of the whole household, or null for a
+     *     household of settlers of mixed rank.
+     */
+    public void addColonist(String id, Stratum kind) {
+        if (!this.colonists.add(id)) return;
+        if (kind != null) {
+            addPeople(kind, HOUSEHOLD);
+        } else {
+            addPeople(ARISTOCRATS, 0.05 * HOUSEHOLD);
+            addPeople(FARMERS, 0.55 * HOUSEHOLD);
+            addPeople(THETES, 0.25 * HOUSEHOLD);
+            addPeople(ARTISANS, 0.15 * HOUSEHOLD);
+        }
+    }
+
+    /** Take away the households of colonists no longer present. */
+    public void retainColonists(Collection<String> present) {
+        final Set<String> gone = new HashSet<>(this.colonists);
+        gone.removeAll(present);
+        if (gone.isEmpty()) return;
+        this.colonists.removeAll(gone);
+        final double pop = getPopulation();
+        if (pop <= 0) return;
+        final double leaving = Math.min(pop, gone.size() * HOUSEHOLD);
+        for (PopGroup g : groups.values()) {
+            g.remove(g.getSize() * leaving / pop);
+        }
+    }
+
+    // Saving
+
+    public void toXML(XMLStreamWriter xw) throws XMLStreamException {
+        xw.writeStartElement(TAG);
+        xw.writeAttribute("farmLand", String.valueOf(this.farmLand));
+        xw.writeAttribute("openness", String.valueOf(this.openness));
+        xw.writeAttribute("levy", String.valueOf(this.levy));
+        xw.writeAttribute("trade", String.valueOf(this.tradeVolume));
+        for (Good raw : this.resources.keySet()) {
+            xw.writeAttribute("land" + raw.name(),
+                              String.valueOf(this.resources.get(raw)));
+        }
+        for (PopGroup g : this.groups.values()) {
+            xw.writeStartElement(GROUP_TAG);
+            xw.writeAttribute("stratum", g.getStratum().name());
+            xw.writeAttribute("size", String.valueOf(g.getSize()));
+            xw.writeAttribute("militancy", String.valueOf(g.getMilitancy()));
+            xw.writeAttribute("consciousness",
+                              String.valueOf(g.getConsciousness()));
+            xw.writeAttribute("foodMet", String.valueOf(g.getFoodMet()));
+            xw.writeAttribute("comfortMet", String.valueOf(g.getComfortMet()));
+            xw.writeEndElement();
+        }
+        for (Map.Entry<Good, Double> e : this.stores.entrySet()) {
+            xw.writeStartElement(STORE_TAG);
+            xw.writeAttribute("good", e.getKey().name());
+            xw.writeAttribute("amount", String.valueOf(e.getValue()));
+            xw.writeEndElement();
+        }
+        for (String id : this.colonists) {
+            xw.writeStartElement(COLONIST_TAG);
+            xw.writeAttribute("unit", id);
+            xw.writeEndElement();
+        }
+        xw.writeEndElement();
+    }
+
+    /** Read from a reader positioned on the start of a community. */
+    public static Community fromXML(XMLStreamReader xr)
+        throws XMLStreamException {
+        final Community c = new Community(number(xr, "farmLand"));
+        c.openness = number(xr, "openness");
+        c.levy = number(xr, "levy");
+        c.tradeVolume = number(xr, "trade");
+        for (Good raw : c.resources.keySet()) {
+            c.resources.put(raw, number(xr, "land" + raw.name()));
+        }
+        // Every child element is empty, and so is read in two steps.
+        while (xr.nextTag() == XMLStreamReader.START_ELEMENT) {
+            final String tag = xr.getLocalName();
+            if (GROUP_TAG.equals(tag)) {
+                c.getGroup(Stratum.valueOf(xr.getAttributeValue(null, "stratum")))
+                    .restore(number(xr, "size"), number(xr, "militancy"),
+                             number(xr, "consciousness"),
+                             number(xr, "foodMet"), number(xr, "comfortMet"));
+            } else if (STORE_TAG.equals(tag)) {
+                c.stores.put(Good.valueOf(xr.getAttributeValue(null, "good")),
+                             number(xr, "amount"));
+            } else if (COLONIST_TAG.equals(tag)) {
+                c.colonists.add(xr.getAttributeValue(null, "unit"));
+            }
+            xr.nextTag();
+        }
+        return c;
+    }
+
+    private static double number(XMLStreamReader xr, String name) {
+        final String v = xr.getAttributeValue(null, name);
+        return (v == null) ? 0.0 : Double.parseDouble(v);
     }
 
     // War
@@ -301,7 +425,7 @@ public class Community {
                 d += 0.8 * Math.max(0.0, strangers - 0.15);
                 break;
             case SLAVES:
-                d += 0.2;
+                d += 0.35;
                 break;
             case METICS:
                 // The more of them there are, the more citizenship matters.

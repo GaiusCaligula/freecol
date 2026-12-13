@@ -40,6 +40,7 @@ import javax.xml.stream.XMLStreamException;
 import net.sf.freecol.FreeCol;
 import net.sf.freecol.common.io.FreeColXMLReader;
 import net.sf.freecol.common.io.FreeColXMLWriter;
+import net.sf.freecol.common.model.pop.Community;
 import static net.sf.freecol.common.model.Constants.*;
 import net.sf.freecol.common.option.GameOptions;
 import static net.sf.freecol.common.util.CollectionUtils.*;
@@ -164,6 +165,17 @@ public class Colony extends Settlement implements TradeLocation {
 
     /** The occupation tracing status.  Do not serialize. */
     private boolean traceOccupation = false;
+
+    /** The population groups, or null if the rules do not use them. */
+    private Community community = null;
+
+    public Community getCommunity() {
+        return this.community;
+    }
+
+    public void setCommunity(Community community) {
+        this.community = community;
+    }
 
 
 
@@ -3105,6 +3117,7 @@ public class Colony extends Settlement implements TradeLocation {
         this.setBuildQueue(o.getBuildQueue());
         this.setPopulationQueue(o.getPopulationQueue());
         this.displayUnitCount = o.getDisplayUnitCount();
+        this.community = o.getCommunity();
 
         for (WorkLocation wl : getAllWorkLocationsList()) wl.setColony(this);
 
@@ -3207,6 +3220,8 @@ public class Colony extends Settlement implements TradeLocation {
                 xw.writeEndElement();
             }
 
+            if (community != null) community.toXML(xw);
+
         } else {
             // Special case.  Serialize stockade-class buildings to
             // otherwise unprivileged clients as the stockade level is
@@ -3255,6 +3270,7 @@ public class Colony extends Settlement implements TradeLocation {
         exportData.clear();
         buildQueue.clear();
         populationQueue.clear();
+        community = null;
 
         super.readChildren(xr);
 
@@ -3287,6 +3303,9 @@ public class Colony extends Settlement implements TradeLocation {
 
         } else if (ColonyTile.TAG.equals(tag)) {
             addColonyTile(xr.readFreeColObject(game, ColonyTile.class));
+
+        } else if (Community.TAG.equals(tag)) {
+            community = Community.fromXML(xr);
 
         } else if (ExportData.TAG.equals(tag)) {
             ExportData data = new ExportData(xr);

@@ -680,6 +680,11 @@ public class ServerColony extends Colony implements TurnTaker {
             return;
         }
 
+        if (ColonyPopulation.isEnabled(spec)) {
+            ColonyPopulation.csNewSeason(this, cs);
+            cs.add(See.only(owner), this);
+        }
+
         boolean tileDirty = false;
         boolean newUnitBorn = false;
         GoodsContainer container = getGoodsContainer();

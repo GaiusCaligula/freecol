@@ -73,6 +73,16 @@ public class PopGroup {
         return n;
     }
 
+    /** Restore a saved group. */
+    void restore(double size, double militancy, double consciousness,
+                 double foodMet, double comfortMet) {
+        this.size = size;
+        this.militancy = militancy;
+        this.consciousness = consciousness;
+        this.foodMet = foodMet;
+        this.comfortMet = comfortMet;
+    }
+
     void setNeeds(double food, double comfort) {
         this.foodMet = food;
         this.comfortMet = comfort;
