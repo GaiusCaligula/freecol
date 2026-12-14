@@ -1,5 +1,8 @@
 package net.sf.freecol.common.model.pop;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 import static net.sf.freecol.common.model.pop.Stratum.*;
 
 import junit.framework.TestCase;
@@ -66,7 +69,7 @@ public class PopulationTest extends TestCase {
 
     public void testLevyIsLimited() {
         final Community c = colony(0.5);
-        assertEquals(137.5, c.raiseLevy(10000), 1e-9);
+        assertEquals(275.0, c.raiseLevy(10000), 1e-9);
         assertEquals(0.0, c.raiseLevy(1), 1e-9);
     }
 
@@ -129,6 +132,62 @@ public class PopulationTest extends TestCase {
         run(c, 20);
         assertTrue(c.getPopulation() > 800);
         assertTrue(c.getUnrest() < PopGroup.STRIKE_THRESHOLD);
+    }
+
+    public void testStrataFightDifferently() {
+        final Map<Stratum, Double> farmers = new EnumMap<>(Stratum.class);
+        farmers.put(FARMERS, 50.0);
+        final Map<Stratum, Double> poor = new EnumMap<>(Stratum.class);
+        poor.put(THETES, 50.0);
+        assertTrue(Army.defenceOf(farmers) > 2 * Army.defenceOf(poor));
+        assertTrue(ARISTOCRATS.getAttack() > FARMERS.getAttack());
+    }
+
+    public void testLightTroopsDieFirst() {
+        final Map<Stratum, Double> men = new EnumMap<>(Stratum.class);
+        men.put(FARMERS, 100.0);
+        men.put(THETES, 100.0);
+        final Army army = new Army("colony:1", men);
+        final Map<Stratum, Double> dead = army.takeLosses(0.3);
+        assertTrue(dead.get(THETES) > dead.get(FARMERS));
+        assertEquals(140.0, army.getSize(), 1e-6);
+    }
+
+    public void testServiceIsCapped() {
+        final Community c = colony(0);
+        final double max = c.getGroup(SLAVES).getSize()
+            * SLAVES.getMaximumService();
+        assertEquals(max, c.raiseLevy(SLAVES, 100000), 1e-6);
+        assertEquals(0.0, c.getAvailableMen(SLAVES), 1e-6);
+    }
+
+    public void testTakingTooManyHasItsPrice() {
+        for (Stratum s : new Stratum[] { ARISTOCRATS, ARTISANS, FARMERS,
+                                         METICS, THETES, SLAVES }) {
+            final Community few = colony(0), many = colony(0);
+            few.addPeople(METICS, 100);
+            many.addPeople(METICS, 100);
+            few.raiseLevy(s, few.getGroup(s).getSize()
+                * s.getToleratedService());
+            many.raiseLevy(s, many.getGroup(s).getSize()
+                * s.getMaximumService());
+            run(few, 4);
+            run(many, 4);
+            assertTrue(s.name(), many.getGroup(s).getMilitancy()
+                + many.getGroup(s).getConsciousness()
+                > few.getGroup(s).getMilitancy()
+                + few.getGroup(s).getConsciousness());
+        }
+    }
+
+    public void testOverdrawnFarmersLoseTheirLand() {
+        final Community few = colony(0), many = colony(0);
+        few.raiseLevy(FARMERS, few.getGroup(FARMERS).getSize() * 0.2);
+        many.raiseLevy(FARMERS, many.getGroup(FARMERS).getSize() * 0.5);
+        run(few, 4);
+        run(many, 4);
+        assertTrue(many.getGroup(FARMERS).getSize()
+            < few.getGroup(FARMERS).getSize() - 10);
     }
 
     public void testPolisPower() {

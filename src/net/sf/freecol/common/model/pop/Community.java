@@ -63,7 +63,8 @@ public class Community {
     private double farmLand;
     /** How open the settlement is to trade, 0 (closed) to 1. */
     private double openness = 0.5;
-    private double levy = 0.0;
+    /** Men away under arms, by the class they came from. */
+    private final Map<Stratum, Double> levy = new EnumMap<>(Stratum.class);
     private double tradeVolume = 0.0;
     /** The colonist units already counted into the population. */
     /** Raw goods grown and finished goods made this season. */
@@ -165,7 +166,11 @@ public class Community {
     public double getFarmLand() { return this.farmLand; }
     public double getOpenness() { return this.openness; }
     public double getTradeVolume() { return this.tradeVolume; }
-    public double getLevy() { return this.levy; }
+    public double getLevy() {
+        return this.levy.values().stream().mapToDouble(Double::doubleValue).sum();
+    }
+
+    public double getLevy(Stratum s) { return this.levy.getOrDefault(s, 0.0); }
 
     public void setOpenness(double openness) {
         this.openness = Math.max(0.0, Math.min(1.0, openness));
@@ -245,7 +250,10 @@ public class Community {
         xw.writeStartElement(TAG);
         xw.writeAttribute("farmLand", String.valueOf(this.farmLand));
         xw.writeAttribute("openness", String.valueOf(this.openness));
-        xw.writeAttribute("levy", String.valueOf(this.levy));
+        for (Map.Entry<Stratum, Double> e : this.levy.entrySet()) {
+            xw.writeAttribute("levy" + e.getKey().name(),
+                              String.valueOf(e.getValue()));
+        }
         xw.writeAttribute("trade", String.valueOf(this.tradeVolume));
         for (Tier t : Tier.values()) {
             xw.writeAttribute("tax" + t.name(), String.valueOf(getTax(t)));
@@ -293,7 +301,10 @@ public class Community {
         throws XMLStreamException {
         final Community c = new Community(number(xr, "farmLand"));
         c.openness = number(xr, "openness");
-        c.levy = number(xr, "levy");
+        for (Stratum s : Stratum.values()) {
+            final double n = number(xr, "levy" + s.name());
+            if (n > 0) c.levy.put(s, n);
+        }
         c.tradeVolume = number(xr, "trade");
         for (Tier t : Tier.values()) {
             if (xr.getAttributeValue(null, "tax" + t.name()) != null) {
@@ -334,48 +345,141 @@ public class Community {
 
     // War
 
-    /** @return The number of hoplites who could be called up. */
-    public double getAvailableHoplites() {
-        // Roughly one in four is a man of fighting age.
-        return 0.25 * (getGroup(FARMERS).getSize()
-            + getGroup(ARISTOCRATS).getSize()) - this.levy;
+    /** @return The number of one class who could still be called up. */
+    public double getAvailableMen(Stratum s) {
+        return Math.max(0.0,
+            s.getMaximumService() * getGroup(s).getSize() - getLevy(s));
+    }
+
+    /** @return The share of one class that is under arms. */
+    public double getServiceShare(Stratum s) {
+        final double size = getGroup(s).getSize();
+        return (size <= 0) ? 0.0 : getLevy(s) / size;
     }
 
     /**
-     * Call men away from their work.  They stay away until disbanded.
+     * Call up men of one class.  They stay away until disbanded.
      *
      * @return The number raised.
      */
-    public double raiseLevy(double men) {
-        final double n = Math.max(0.0, Math.min(men, getAvailableHoplites()));
-        this.levy += n;
+    public double raiseLevy(Stratum s, double men) {
+        final double n = Math.max(0.0, Math.min(men, getAvailableMen(s)));
+        if (n > 0) this.levy.merge(s, n, Double::sum);
         return n;
     }
 
     /**
-     * Record the dead of a battle.  They are citizens lost for good.
+     * Call up farmers and aristocrats in proportion to their numbers.
      *
-     * @return The number killed.
+     * @return The number raised.
      */
-    public double takeCasualties(double men) {
-        final double dead = Math.max(0.0, Math.min(men, this.levy));
-        if (dead <= 0) return 0.0;
-        final PopGroup farmers = getGroup(FARMERS);
-        final PopGroup best = getGroup(ARISTOCRATS);
-        final double hoplites = farmers.getSize() + best.getSize();
-        final double farmerShare = farmers.getSize() / hoplites;
-        farmers.remove(dead * farmerShare);
-        best.remove(dead * (1 - farmerShare));
-        this.levy -= dead;
-        // Grief and anger grow with the share of citizens lost.
-        final double blow = 40.0 * dead / Math.max(1.0, getCitizens());
+    public double raiseLevy(double men) {
+        final double farmers = getAvailableMen(FARMERS);
+        final double best = getAvailableMen(ARISTOCRATS);
+        final double available = farmers + best;
+        if (available <= 0) return 0.0;
+        final double n = Math.max(0.0, Math.min(men, available));
+        return raiseLevy(FARMERS, n * farmers / available)
+            + raiseLevy(ARISTOCRATS, n * best / available);
+    }
+
+    /** Set who is under arms, as known from the armies in being. */
+    public void setLevy(Map<Stratum, Double> men) {
+        this.levy.clear();
+        this.levy.putAll(men);
+    }
+
+    /**
+     * Record the dead of a battle.  They are lost for good.
+     *
+     * @return The number who died.
+     */
+    public double takeCasualties(Map<Stratum, Double> fallen) {
+        final double citizens = Math.max(1.0, getCitizens());
+        double total = 0.0, mourned = 0.0;
+        for (Map.Entry<Stratum, Double> e : fallen.entrySet()) {
+            final Stratum s = e.getKey();
+            final double n = getGroup(s).remove(e.getValue());
+            this.levy.put(s, Math.max(0.0, getLevy(s) - e.getValue()));
+            total += n;
+            // Citizens grieve for their own far more than for others.
+            mourned += s.isCitizen() ? n : 0.25 * n;
+        }
+        final double blow = 40.0 * mourned / citizens;
         groups.values().stream().filter(g -> g.getStratum().isCitizen())
             .forEach(g -> g.changeMilitancy(blow));
-        return dead;
+        return total;
+    }
+
+    /** As {@link #takeCasualties(Map)}, spread over all who are serving. */
+    public double takeCasualties(double men) {
+        final double serving = getLevy();
+        if (serving <= 0) return 0.0;
+        final double share = Math.min(1.0, men / serving);
+        final Map<Stratum, Double> fallen = new EnumMap<>(Stratum.class);
+        this.levy.forEach((s, n) -> fallen.put(s, n * share));
+        return takeCasualties(fallen);
     }
 
     public void disband() {
-        this.levy = 0.0;
+        this.levy.clear();
+    }
+
+    /** What it costs to take more of a class than it will bear. */
+    private void strain() {
+        final double citizens = Math.max(1.0, getCitizens());
+        double serving = 0.0;
+        for (PopGroup g : groups.values()) {
+            if (g.getStratum().isCitizen()) serving += getLevy(g.getStratum());
+        }
+        // Any war wearies the citizens, the more of them are away.
+        for (PopGroup g : groups.values()) {
+            if (g.getStratum().isCitizen()) {
+                g.changeMilitancy(0.8 * serving / citizens);
+            }
+        }
+        for (Stratum s : Stratum.values()) {
+            final double excess = getServiceShare(s) - s.getToleratedService();
+            if (excess <= 1e-9) continue;
+            final PopGroup g = getGroup(s);
+            g.changeMilitancy(4.0 * excess);
+            switch (s) {
+            case ARISTOCRATS:
+                // The great houses will not risk every heir.
+                g.changeMilitancy(6.0 * excess);
+                break;
+            case FARMERS:
+                // Neglected farms fall into debt.
+                move(FARMERS, THETES, 0.15 * excess);
+                break;
+            case ARTISANS:
+                // Idle workshops leave everyone short.
+                for (PopGroup o : groups.values()) {
+                    if (o != g) o.changeMilitancy(2.0 * excess);
+                }
+                break;
+            case METICS:
+                // Foreigners did not come here to die: some leave.
+                g.remove(g.getSize() * 0.2 * excess);
+                break;
+            case THETES:
+                // The armed poor learn their worth.
+                g.changeConsciousness(8.0 * excess);
+                break;
+            case HELLENISED:
+                // Locals slip home, taking Greek warfare with them.
+                g.remove(g.getSize() * 0.2 * excess);
+                g.changeConsciousness(3.0 * excess);
+                break;
+            case SLAVES:
+                // Armed slaves desert, and the rest grow dangerous.
+                g.remove(g.getSize() * 0.2 * excess);
+                g.changeMilitancy(10.0 * excess);
+                break;
+            default:
+                break;
+            }
+        }
     }
 
     // The season
@@ -387,6 +491,7 @@ public class Community {
         consume();
         changeMood(strikeFree);
         changeNumbers();
+        strain();
         stores.replaceAll((g, v) -> v * (1.0 - SPOILAGE));
     }
 
@@ -394,12 +499,8 @@ public class Community {
     private double workers(Stratum s) {
         final PopGroup g = getGroup(s);
         double n = g.getSize() * (1.0 - g.getStrikeShare());
-        if (s.isHoplite() && this.levy > 0) {
-            final double h = getGroup(FARMERS).getSize()
-                + getGroup(ARISTOCRATS).getSize();
-            // Levied men leave their household short of a worker.
-            n -= 2.0 * this.levy * g.getSize() / h;
-        }
+        // A man under arms leaves his household short as well.
+        n -= ((s == SLAVES) ? 1.0 : 2.0) * getLevy(s);
         return Math.max(0.0, n);
     }
 
@@ -646,7 +747,9 @@ public class Community {
         final double welcome = (this.focus == METICS) ? 1.5 : 1.0;
         final double newcomers = Math.min(this.tradeVolume * welcome,
                                           getPopulation() * 0.01 * welcome);
-        if (newcomers > 0) {
+        // Nobody comes to a city that is pressing its foreigners to fight
+        if (newcomers > 0
+            && getServiceShare(METICS) <= METICS.getToleratedService()) {
             getGroup(METICS).add(newcomers, 1.0, 2.0);
             getGroup(THETES).changeMilitancy(40.0 * newcomers
                 / Math.max(1.0, getPopulation()));

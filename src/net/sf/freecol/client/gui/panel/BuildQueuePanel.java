@@ -786,7 +786,7 @@ public class BuildQueuePanel extends FreeColPanel implements ItemListener {
             }
 
             // Population limit
-            if (bt.getRequiredPopulation() > this.colony.getUnitCount()) {
+            if (bt.getRequiredPopulation() > this.colony.getSizeForBuilding()) {
                 reasons.add(Messages.message(StringTemplate
                         .template("buildQueuePanel.populationTooSmall")
                         .addAmount("%number%", bt.getRequiredPopulation())));
@@ -843,7 +843,7 @@ public class BuildQueuePanel extends FreeColPanel implements ItemListener {
             List<String> reasons = new ArrayList<>(8);
 
             // Population limit
-            if (ut.getRequiredPopulation() > this.colony.getUnitCount()) {
+            if (ut.getRequiredPopulation() > this.colony.getSizeForBuilding()) {
                 reasons.add(Messages.message(StringTemplate
                         .template("buildQueuePanel.populationTooSmall")
                         .addAmount("%number%", ut.getRequiredPopulation())));

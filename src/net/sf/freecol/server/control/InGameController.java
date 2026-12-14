@@ -19,6 +19,7 @@
 
 package net.sf.freecol.server.control;
 
+import java.util.EnumMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -102,6 +103,10 @@ import net.sf.freecol.common.model.UnitLocation;
 import net.sf.freecol.common.model.UnitType;
 import net.sf.freecol.common.model.WorkLocation;
 import net.sf.freecol.common.option.GameOptions;
+import net.sf.freecol.common.model.pop.Army;
+import net.sf.freecol.common.model.pop.Community;
+import net.sf.freecol.common.model.pop.Stratum;
+import net.sf.freecol.server.model.ColonyPopulation;
 import net.sf.freecol.common.networking.ChangeSet;
 import net.sf.freecol.common.networking.ChangeSet.See;
 import net.sf.freecol.common.networking.ChatMessage;
@@ -1897,6 +1902,53 @@ public final class InGameController extends Controller {
 
 
     /**
+     * Call up an army from the population groups of a colony.
+     *
+     * @param serverPlayer The {@code ServerPlayer} giving the order.
+     * @param colony The {@code Colony} to raise the army from.
+     * @param men The number wanted from each stratum.
+     * @return A {@code ChangeSet} encapsulating this action.
+     */
+    public ChangeSet raiseArmy(ServerPlayer serverPlayer, Colony colony,
+                               java.util.Map<Stratum, Double> men) {
+        final Community community = colony.getCommunity();
+        final UnitType type = getGame().getSpecification()
+            .getUnitType("model.unit.levyArmy");
+        if (community == null || type == null) {
+            return serverPlayer.clientError("No army can be raised here");
+        }
+        ColonyPopulation.syncLevy(community, colony);
+        double total = 0.0;
+        for (java.util.Map.Entry<Stratum, Double> e : men.entrySet()) {
+            // Allow for the rounding of whole men
+            if (e.getValue() > community.getAvailableMen(e.getKey()) + 1.0) {
+                return serverPlayer.clientError("Too many " + e.getKey());
+            }
+            total += e.getValue();
+        }
+        if (total < Army.MINIMUM) {
+            return serverPlayer.clientError("Too few men for an army");
+        }
+        final java.util.Map<Stratum, Double> raised = new EnumMap<>(Stratum.class);
+        men.forEach((s, n) -> {
+                final double got = community.raiseLevy(s, n);
+                if (got > 0) raised.put(s, got);
+            });
+
+        final Tile tile = colony.getTile();
+        final ServerUnit unit = new ServerUnit(getGame(), tile, serverPlayer,
+                                               type);
+        unit.setArmy(new Army(colony.getId(), raised));
+        unit.setMovesLeft(0);
+
+        final ChangeSet cs = new ChangeSet();
+        cs.add(See.perhaps(), tile);
+        cs.add(See.only(serverPlayer), colony);
+        getGame().sendToOthers(serverPlayer, cs);
+        return cs;
+    }
+
+    /**
      * Disband a unit.
      *
      * @param serverPlayer The owner of the unit.
@@ -1908,10 +1960,22 @@ public final class InGameController extends Controller {
 
         // Dispose of the unit.
         Location loc = unit.getLocation();
+        final Army army = unit.getArmy();
         cs.add(See.perhaps().always(serverPlayer), (FreeColGameObject)loc);
         ((ServerUnit)unit).csRemove(See.perhaps().always(serverPlayer),
                                     loc, cs);//-vis(serverPlayer)
         serverPlayer.invalidateCanSeeTiles();//+vis(serverPlayer)
+
+        // The men of a disbanded army go home.
+        if (army != null) {
+            final Colony home = getGame()
+                .getFreeColGameObject(army.getHomeId(), Colony.class);
+            if (home != null && home.getOwner() == serverPlayer
+                && home.getCommunity() != null) {
+                ColonyPopulation.syncLevy(home.getCommunity(), home);
+                cs.add(See.only(serverPlayer), home);
+            }
+        }
 
         // Others can see the unit removal and the space it leaves.
         getGame().sendToOthers(serverPlayer, cs);

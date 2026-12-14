@@ -26,6 +26,9 @@ import java.util.List;
 
 import net.sf.freecol.common.model.Building;
 import net.sf.freecol.common.model.Colony;
+import net.sf.freecol.common.model.pop.Army;
+import java.util.Map;
+import java.util.EnumMap;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.ModelMessage;
 import net.sf.freecol.common.model.ModelMessage.MessageType;
@@ -42,7 +45,7 @@ import net.sf.freecol.common.networking.ChangeSet;
 /**
  * Connects the population model to the colonies of a game.
  */
-final class ColonyPopulation {
+public final class ColonyPopulation {
 
     public static final String OPTION = "model.option.populationGroups";
 
@@ -73,6 +76,7 @@ final class ColonyPopulation {
             community.addStore(Good.GRAIN, community.getPopulation() / 50);
         }
 
+        syncLevy(community, colony);
         equip(community, colony);
         final int before = level(community.getStrikeShare());
         community.step((colony.getGame().getTurn().getSeason() == 1)
@@ -91,6 +95,19 @@ final class ColonyPopulation {
                     .addAmount("%percent%", (int)Math.round(100
                             * community.getStrikeShare())));
         }
+    }
+
+    /** Set who is away from the colony from the armies it has raised. */
+    public static void syncLevy(Community community, Colony colony) {
+        final Map<Stratum, Double> men = new EnumMap<>(Stratum.class);
+        for (Unit u : colony.getOwner().getUnitSet()) {
+            final Army army = u.getArmy();
+            if (army != null && !u.isDisposed()
+                && colony.getId().equals(army.getHomeId())) {
+                army.getMen().forEach((s, n) -> men.merge(s, n, Double::sum));
+            }
+        }
+        community.setLevy(men);
     }
 
     /** Tell the groups what workshops and mines they have to hand. */

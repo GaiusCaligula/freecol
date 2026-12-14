@@ -57,6 +57,8 @@ import net.sf.freecol.common.model.pathfinding.CostDecider;
 import net.sf.freecol.common.model.pathfinding.CostDeciders;
 import net.sf.freecol.common.model.pathfinding.GoalDecider;
 import net.sf.freecol.common.model.pathfinding.GoalDeciders;
+import net.sf.freecol.common.model.pop.Army;
+import net.sf.freecol.common.option.BooleanOption;
 import net.sf.freecol.common.option.GameOptions;
 import net.sf.freecol.common.util.LogBuilder;
 
@@ -327,6 +329,9 @@ public class Unit extends GoodsLocation
 
         initialize();
     }
+
+    /** The men of a levied army, or null for other units. */
+    private Army army = null;
 
     /**
      * Creates a new {@code Unit} with the given
@@ -703,6 +708,15 @@ public class Unit extends GoodsLocation
      *
      * @return True if this unit is a person.
      */
+    /** @return The men of this unit if it is a levied army, else null. */
+    public Army getArmy() {
+        return this.army;
+    }
+
+    public void setArmy(Army army) {
+        this.army = army;
+    }
+
     public boolean isPerson() {
         return (this.type == null) ? false
             : this.type.hasAbility(Ability.PERSON);
@@ -975,7 +989,21 @@ public class Unit extends GoodsLocation
      * @return True if the role is available to this unit.
      */
     public boolean roleIsAvailable(Role role) {
-        return role.isAvailableTo(this);
+        return role.isAvailableTo(this) && !isReplacedByLevy(role);
+    }
+
+    /**
+     * Where the people of colonies are groups, players raise armies from
+     * them instead of arming colonists.  Computer players do not yet.
+     */
+    private boolean isReplacedByLevy(Role role) {
+        final String suffix = role.getRoleSuffix();
+        return ("soldier".equals(suffix) || "dragoon".equals(suffix))
+            && this.owner != null && this.owner.isEuropean()
+            && !this.owner.isAI() && role != getRole()
+            && getSpecification().hasOption("model.option.populationGroups",
+                                            BooleanOption.class)
+            && getSpecification().getBoolean("model.option.populationGroups");
     }
 
     /**
@@ -4665,6 +4693,7 @@ public class Unit extends GoodsLocation
         this.treasureAmount = o.getTreasureAmount();
         this.attrition = o.getAttrition();
         this.visibleGoodsCount = o.getVisibleGoodsCount();
+        this.army = o.getArmy();
 
         this.owner.addUnit(this);
         return true;
@@ -4805,6 +4834,9 @@ public class Unit extends GoodsLocation
      */
     @Override
     protected void writeChildren(FreeColXMLWriter xw) throws XMLStreamException {
+        // Anyone who can see an army can size it up.
+        if (army != null) army.toXML(xw);
+
         if (xw.validFor(getOwner())) {
 
             // Do not show goods or units carried by this unit.
@@ -4905,6 +4937,7 @@ public class Unit extends GoodsLocation
         // Clear containers.
         if (getGoodsContainer() != null) getGoodsContainer().removeAll();
         workImprovement = null;
+        army = null;
 
         super.readChildren(xr);
     }
@@ -4916,6 +4949,11 @@ public class Unit extends GoodsLocation
     protected void readChild(FreeColXMLReader xr) throws XMLStreamException {
         final Game game = getGame();
         final String tag = xr.getLocalName();
+
+        if (Army.TAG.equals(tag)) {
+            army = Army.fromXML(xr);
+            return;
+        }
 
         // @compat 0.11.0
         if (OLD_EQUIPMENT_TAG.equals(tag)) {

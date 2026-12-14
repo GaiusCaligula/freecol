@@ -31,21 +31,38 @@ import java.util.Map;
  */
 public enum Stratum {
     // citizen, hoplite, political weight, comforts per 100 people a season
-    ARISTOCRATS(true, true, 5.0, needs(0.5, 0.5, 0.5, 0.5)),
-    ARTISANS(true, false, 2.0, needs(0.2, 0.2, 0.2, 0.0)),
-    FARMERS(true, true, 3.0, needs(0.0, 0.2, 0.2, 0.1)),
-    METICS(false, false, 0.0, needs(0.0, 0.2, 0.2, 0.0)),
-    THETES(true, false, 1.0, needs(0.1, 0.0, 0.1, 0.0)),
-    HELLENISED(false, false, 0.0, needs(0.2, 0.0, 0.0, 0.1)),
-    SLAVES(false, false, 0.0, needs(0.0, 0.0, 0.05, 0.0));
+    ARISTOCRATS(true, true, 5.0, needs(0.5, 0.5, 0.5, 0.5),
+        1.8, 1.4, 0.30, 0.50),
+    ARTISANS(true, false, 2.0, needs(0.2, 0.2, 0.2, 0.0),
+        0.8, 1.0, 0.10, 0.40),
+    FARMERS(true, true, 3.0, needs(0.0, 0.2, 0.2, 0.1),
+        1.0, 1.4, 0.20, 0.50),
+    METICS(false, false, 0.0, needs(0.0, 0.2, 0.2, 0.0),
+        0.9, 0.7, 0.15, 0.50),
+    THETES(true, false, 1.0, needs(0.1, 0.0, 0.1, 0.0),
+        0.7, 0.5, 0.30, 0.60),
+    HELLENISED(false, false, 0.0, needs(0.2, 0.0, 0.0, 0.1),
+        1.0, 0.6, 0.10, 0.40),
+    SLAVES(false, false, 0.0, needs(0.0, 0.0, 0.05, 0.0),
+        0.3, 0.3, 0.05, 0.30);
 
     private final boolean citizen;
     private final boolean hoplite;
     private final double politicalWeight;
     private final Map<Good, Double> comforts;
 
+    private final double attack;
+    private final double defence;
+    private final double toleratedService;
+    private final double maximumService;
+
     Stratum(boolean citizen, boolean hoplite, double politicalWeight,
-            Map<Good, Double> comforts) {
+            Map<Good, Double> comforts, double attack, double defence,
+            double toleratedService, double maximumService) {
+        this.attack = attack;
+        this.defence = defence;
+        this.toleratedService = toleratedService;
+        this.maximumService = maximumService;
         this.citizen = citizen;
         this.hoplite = hoplite;
         this.politicalWeight = politicalWeight;
@@ -69,6 +86,26 @@ public enum Stratum {
     /** @return True if members can afford arms and serve as hoplites. */
     public boolean isHoplite() {
         return this.hoplite;
+    }
+
+    /** @return How well one member attacks, a farmer-hoplite being 1. */
+    public double getAttack() {
+        return this.attack;
+    }
+
+    /** @return How well one member holds a line. */
+    public double getDefence() {
+        return this.defence;
+    }
+
+    /** @return The share that may serve without the class resenting it. */
+    public double getToleratedService() {
+        return this.toleratedService;
+    }
+
+    /** @return The largest share that can be called up at all. */
+    public double getMaximumService() {
+        return this.maximumService;
     }
 
     public double getPoliticalWeight() {

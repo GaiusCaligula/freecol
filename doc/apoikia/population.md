@@ -6,7 +6,7 @@ producing. Nobody is assigned to a job: the groups work by themselves and
 the player steers them. The colony screen shows the groups, the government's
 orders and the public works in place of FreeCol's buildings and tiles.
 Colonist units in residence are shown as settlers, to be dragged in or out.
-**The groups do not yet affect combat.** The model lives
+Armies are raised from the groups. The model lives
 in `net.sf.freecol.common.model.pop` and can also run alone:
 
     java -cp FreeCol.jar net.sf.freecol.tools.PopulationSimulator
@@ -63,6 +63,42 @@ labourers and artisans, tools from artisans where there is ore, counsel from
 citizens and offerings from everyone. Construction is the only thing that
 draws on it. Improved workshop buildings raise the output of their good.
 
+## The army
+
+The "The army" page of the colony screen has a slider for each group that can
+be called up. The chosen men march out together as one Levy unit. It needs at
+least 20 men, and for human players it replaces FreeCol's soldiers and riders.
+Men under arms do no work, and they stay members of their group at home.
+
+| Group | Attack | Defence | Bears up to | Most that can be taken |
+|---|---|---|---|---|
+| Aristocrats | 1.8 | 1.4 | 30% | 50% |
+| Artisans and traders | 0.8 | 1.0 | 10% | 40% |
+| Farmers | 1.0 | 1.4 | 20% | 50% |
+| Metics | 0.9 | 0.7 | 15% | 50% |
+| Thetes | 0.7 | 0.5 | 30% | 60% |
+| Hellenised locals | 1.0 | 0.6 | 10% | 40% |
+| Slaves | 0.3 | 0.3 | 5% | 30% |
+
+The army's attack and defence are the sum of its men's values, divided by 25.
+Serving at all brings war weariness among citizens. Taking more of a group
+than it bears has its own price, growing with the excess:
+
+| Group over-picked | Consequence, besides rising militancy |
+|---|---|
+| Aristocrats | the rich are angrier still |
+| Artisans and traders | other groups grow restless too |
+| Farmers | farms fail and families fall to thete status |
+| Metics | some leave and no more arrive |
+| Thetes | they become politically conscious |
+| Hellenised locals | some go back to their people |
+| Slaves | many run away |
+
+A beaten army loses 35% of its men and is destroyed if fewer than 20 are
+left. A victorious one loses 8%. Poorly protected men die first. The dead
+come out of the home settlement's population, and citizen deaths bring grief.
+Disbanding the unit sends the men home.
+
 ## In the game, for now
 
 - Each colonist unit that joins a settlement brings a household of 100
@@ -71,8 +107,10 @@ draws on it. Improved workshop buildings raise the output of their good.
 - The surrounding land sets how many can farm and which raw goods there are.
 - The groups keep their own stores, separate from the colony's warehouse.
 - Grain stays with the groups; the warehouse receives no food.
-- Nothing creates slaves or raises levies yet.
-- Computer players leave their orders at the defaults.
+- Each 100 people counts as one for building requirements.
+- Nothing creates slaves yet.
+- Computer players leave their orders at the defaults and still use soldiers.
+- Games saved before armies were added cannot raise them.
 
 ## Known weaknesses
 
@@ -87,5 +125,6 @@ draws on it. Improved workshop buildings raise the output of their good.
 2. Settlements hold groups and save them; the model runs each turn (done).
 3. Groups take over production from colonist units (done).
 4. New colony screen (done).
-5. Hoplite levies replace soldier units in combat.
+5. Armies levied from the groups replace soldier units in combat (done for
+   human players).
 6. Computer players, events and polis-wide politics.

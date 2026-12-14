@@ -26,13 +26,18 @@ import java.awt.Graphics;
 import java.awt.Image;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
 
 import javax.swing.ImageIcon;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSlider;
+import javax.swing.SwingUtilities;
 
 import net.miginfocom.swing.MigLayout;
 import net.sf.freecol.client.FreeColClient;
@@ -41,10 +46,12 @@ import net.sf.freecol.common.model.Building;
 import net.sf.freecol.common.model.Colony;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.StringTemplate;
+import net.sf.freecol.common.model.pop.Army;
 import net.sf.freecol.common.model.pop.Community;
 import net.sf.freecol.common.model.pop.PopGroup;
 import net.sf.freecol.common.model.pop.Polis;
 import net.sf.freecol.common.model.pop.Stratum;
+import net.sf.freecol.common.networking.RaiseArmyMessage;
 import net.sf.freecol.common.networking.SetColonyPolicyMessage;
 
 
@@ -66,14 +73,19 @@ final class SocietyPanel extends JPanel {
     private final FreeColClient freeColClient;
     private final Colony colony;
     private final boolean editable;
+    /** Refreshes the whole colony screen after an army marches out. */
+    private final Runnable whenRaised;
+    /** True while the army is shown rather than the city. */
+    private boolean showArmy = false;
 
 
     SocietyPanel(FreeColClient freeColClient, Colony colony,
-                 boolean editable) {
+                 boolean editable, Runnable whenRaised) {
         super(new MigLayout("wrap 1, ins 12, gapy 8", "[grow, fill]"));
         this.freeColClient = freeColClient;
         this.colony = colony;
         this.editable = editable;
+        this.whenRaised = whenRaised;
         setOpaque(false);
         update();
     }
@@ -84,19 +96,44 @@ final class SocietyPanel extends JPanel {
         final Community community = colony.getCommunity();
         add(heading(StringTemplate.template("colonyPanel.population.title")
                 .addName("%colony%", colony.getName())));
-        if (community == null) {
-            add(label(StringTemplate.key("colonyPanel.population.none")));
+        // Saves from older versions carry rules with no army unit
+        final boolean canRaise = community != null && editable
+            && colony.getSpecification().getType("model.unit.levyArmy") != null;
+        if (canRaise) add(pages(), "growx 0");
+        if (canRaise && this.showArmy) {
+            add(army(community));
         } else {
-            add(groupTable(community));
-            addSummary(community);
-            add(heading(StringTemplate
-                    .key("colonyPanel.population.government")));
-            add(orders(community));
+            if (community == null) {
+                add(label(StringTemplate.key("colonyPanel.population.none")));
+            } else {
+                add(groupTable(community));
+                addSummary(community);
+                add(heading(StringTemplate
+                        .key("colonyPanel.population.government")));
+                add(orders(community));
+            }
+            add(heading(StringTemplate.key("colonyPanel.population.works")));
+            add(publicWorks());
         }
-        add(heading(StringTemplate.key("colonyPanel.population.works")));
-        add(publicWorks());
         revalidate();
         repaint();
+    }
+
+    /** Buttons to move between the city and its army. */
+    private JPanel pages() {
+        final JPanel panel = new JPanel(new MigLayout("ins 0, gapx 8"));
+        panel.setOpaque(false);
+        for (boolean army : new boolean[] { false, true }) {
+            final JButton button = Utility.localizedButton(army
+                ? "colonyPanel.army" : "colonyPanel.city");
+            button.setEnabled(army != this.showArmy);
+            button.addActionListener(ae -> {
+                    this.showArmy = army;
+                    SwingUtilities.invokeLater(this::update);
+                });
+            panel.add(button);
+        }
+        return panel;
     }
 
     private JPanel groupTable(Community community) {
@@ -196,6 +233,102 @@ final class SocietyPanel extends JPanel {
                 });
         }
         return panel;
+    }
+
+    /** Choose from which classes to draw an army, and raise it. */
+    private JPanel army(Community community) {
+        final JPanel panel = new JPanel(new MigLayout("wrap 5, ins 0, gapx 10",
+                "[][160!][right, 80!][right][right]", "[center]"));
+        panel.setOpaque(false);
+        panel.add(new JLabel("<html><body width='480'>"
+                + Messages.message("colonyPanel.army.hint")), "span");
+        if (community.getLevy() >= 1) {
+            panel.add(label(StringTemplate
+                    .template("colonyPanel.army.serving")
+                    .addName("%number%", whole(community.getLevy()))), "span");
+        }
+        for (String column : new String[] { "group", "called", "number",
+                "attack", "defence" }) {
+            panel.add(bold(StringTemplate.key("colonyPanel.army." + column)));
+        }
+        final Map<Stratum, JSlider> sliders = new EnumMap<>(Stratum.class);
+        final Map<Stratum, JLabel> numbers = new EnumMap<>(Stratum.class);
+        for (Stratum s : Stratum.values()) {
+            final int available = (int)community.getAvailableMen(s);
+            if (available < 1) continue;
+            final JSlider slider = new JSlider(0, available, 0);
+            slider.setOpaque(false);
+            final JLabel number = new JLabel();
+            sliders.put(s, slider);
+            numbers.put(s, number);
+            panel.add(label(StringTemplate.key("model.stratum."
+                        + s.name().toLowerCase(Locale.US))));
+            panel.add(slider, "growx, h 24!");
+            panel.add(number);
+            panel.add(new JLabel(tenth(s.getAttack())));
+            panel.add(new JLabel(tenth(s.getDefence())));
+        }
+        final JLabel total = new JLabel();
+        final JLabel strain = new JLabel();
+        strain.setForeground(TROUBLE);
+        final JButton raise = Utility.localizedButton("colonyPanel.army.raise");
+        panel.add(total, "span 3");
+        panel.add(raise, "span 2, right");
+        panel.add(strain, "span");
+
+        final Runnable show = () -> {
+            final Map<Stratum, Double> men = chosen(sliders);
+            final StringBuilder warnings = new StringBuilder();
+            sliders.forEach((s, slider) -> {
+                    final double serving = community.getLevy(s)
+                        + slider.getValue();
+                    final boolean over = serving > s.getToleratedService()
+                        * community.getGroup(s).getSize() + 0.5;
+                    final JLabel number = numbers.get(s);
+                    number.setText(slider.getValue() + " / "
+                        + slider.getMaximum());
+                    number.setForeground(over ? TROUBLE : Color.BLACK);
+                    if (over && slider.getValue() > 0) {
+                        warnings.append("<br>").append(Messages
+                            .message("colonyPanel.army.strain."
+                                + s.name().toLowerCase(Locale.US)));
+                    }
+                });
+            final double size = men.values().stream()
+                .mapToDouble(Double::doubleValue).sum();
+            total.setText(Messages.message(StringTemplate
+                    .template("colonyPanel.army.total")
+                    .addName("%number%", whole(size))
+                    .addName("%attack%", tenth(Army.offenceOf(men)))
+                    .addName("%defence%", tenth(Army.defenceOf(men)))));
+            raise.setEnabled(size >= Army.MINIMUM);
+            strain.setText((warnings.length() > 0)
+                ? "<html><body width='480'>" + warnings.substring(4)
+                : (size < Army.MINIMUM) ? Messages.message(StringTemplate
+                    .template("colonyPanel.army.minimum")
+                    .addName("%number%", whole(Army.MINIMUM)))
+                : " ");
+        };
+        sliders.values().forEach(sl -> sl.addChangeListener(ce -> show.run()));
+        raise.addActionListener(ae -> {
+                if (freeColClient.getInGameController().raiseArmy(
+                        new RaiseArmyMessage(colony, chosen(sliders)))) {
+                    // Show the army on the shore, and the men gone
+                    SwingUtilities.invokeLater(whenRaised);
+                }
+            });
+        show.run();
+        return panel;
+    }
+
+    private static Map<Stratum, Double> chosen(Map<Stratum, JSlider> sliders) {
+        final Map<Stratum, Double> men = new EnumMap<>(Stratum.class);
+        sliders.forEach((s, slider) -> {
+                if (slider.getValue() > 0) {
+                    men.put(s, (double)slider.getValue());
+                }
+            });
+        return men;
     }
 
     /** The buildings of the colony; clicking one opens the build queue. */

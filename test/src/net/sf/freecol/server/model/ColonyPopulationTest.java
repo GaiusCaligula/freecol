@@ -1,5 +1,15 @@
 package net.sf.freecol.server.model;
 
+import net.sf.freecol.common.networking.RaiseArmyMessage;
+import net.sf.freecol.common.networking.ChangeSet;
+import net.sf.freecol.common.model.Role;
+import net.sf.freecol.common.model.Unit;
+import net.sf.freecol.common.model.Game;
+import net.sf.freecol.common.model.CombatModel;
+import java.util.Map;
+import java.util.List;
+import java.util.EnumMap;
+import java.util.ArrayList;
 import net.sf.freecol.common.model.Colony;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.Player;
@@ -94,6 +104,88 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertEquals(0.3, saved.getTax(Community.Tier.RICH), 1e-9);
         assertEquals(Stratum.ARTISANS, saved.getFocus());
         assertEquals(c.getOutput(), saved.getOutput());
+    }
+
+    private Unit raise(Colony colony, double farmers) {
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        Map<Stratum, Double> men = new EnumMap<>(Stratum.class);
+        men.put(Stratum.FARMERS, farmers);
+        new RaiseArmyMessage(colony, men)
+            .serverHandler(ServerTestHelper.getServer(), player);
+        for (Unit u : colony.getTile().getUnitList()) {
+            if (u.getArmy() != null) return u;
+        }
+        return null;
+    }
+
+    public void testRaisingAndDisbandingAnArmy() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        Community c = colony.getCommunity();
+        double people = c.getPopulation();
+        Unit army = raise(colony, 40);
+        assertNotNull(army);
+        assertEquals(40.0, army.getArmy().getSize(), 1e-6);
+        assertEquals(40.0, c.getLevy(), 1e-6);
+        assertEquals(people, c.getPopulation(), 1e-6);
+        assertTrue(army.isOffensiveUnit() && army.isDefensiveUnit());
+        assertFalse(army.isPerson());
+        Unit copy = army.copy(army.getGame(), Unit.class);
+        assertEquals(army.getArmy().getMen(), copy.getArmy().getMen());
+        assertEquals(colony.getId(), copy.getArmy().getHomeId());
+
+        ServerTestHelper.newTurn();
+        assertEquals(40.0, colony.getCommunity().getLevy(), 1e-6);
+        ServerTestHelper.getInGameController()
+            .disbandUnit((ServerPlayer)colony.getOwner(), army);
+        assertEquals(0.0, colony.getCommunity().getLevy(), 1e-6);
+    }
+
+    public void testTooFewMenMakeNoArmy() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        assertNull(raise(colony, 5));
+        assertEquals(0.0, colony.getCommunity().getLevy(), 1e-6);
+    }
+
+    public void testBattleBleedsTheCity() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        Unit army = raise(colony, 80);
+        assertNotNull(army);
+        Game game = colony.getGame();
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        double people = colony.getCommunity().getPopulation();
+
+        ServerPlayer enemy = null;
+        for (Player p : game.getLiveEuropeanPlayerList()) {
+            if (p != player) enemy = (ServerPlayer)p;
+        }
+        Tile tile = null;
+        for (Tile t : colony.getTile().getSurroundingTiles(1)) {
+            if (t.isLand() && t.getSettlement() == null) tile = t;
+        }
+        ServerUnit foe = new ServerUnit(game, tile, enemy,
+            colony.getSpecification().getUnitType("model.unit.artillery"));
+        assertTrue(game.getCombatModel().getDefencePower(foe, army)
+            >= army.getArmy().getDefence());
+        List<CombatModel.CombatEffectType> crs = new ArrayList<>();
+        crs.add(CombatModel.CombatEffectType.WIN);
+        crs.add(CombatModel.CombatEffectType.SLAUGHTER_UNIT);
+        enemy.csCombat(foe, army, crs, null, new ChangeSet());
+
+        assertFalse(army.isDisposed());
+        assertEquals(52.0, army.getArmy().getSize(), 1e-6);
+        assertEquals(people - 28, colony.getCommunity().getPopulation(), 1e-6);
+        assertEquals(52.0, colony.getCommunity().getLevy(), 1e-6);
+    }
+
+    public void testPlayersDoNotArmColonists() {
+        Colony colony = found("apoikia");
+        Unit settler = colony.getUnitList().get(0);
+        Role soldier = colony.getSpecification().getRole("model.role.soldier");
+        ((ServerPlayer)colony.getOwner()).setAI(false);
+        assertFalse(settler.roleIsAvailable(soldier));
     }
 
     public void testStandardRulesAreUnaffected() {

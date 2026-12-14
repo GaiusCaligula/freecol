@@ -243,7 +243,9 @@ public class SimpleCombatModel extends CombatModel {
 
             // Base offense
             result.add(new Modifier(Modifier.OFFENCE,
-                                    attackerUnit.getType().getBaseOffence(),
+                                    attackerUnit.getType().getBaseOffence()
+                                    + ((attackerUnit.getArmy() == null) ? 0
+                                        : (float)attackerUnit.getArmy().getOffence()),
                                     ModifierType.ADDITIVE,
                                     Specification.BASE_OFFENCE_SOURCE,
                                     Modifier.BASE_COMBAT_INDEX));
@@ -437,7 +439,9 @@ public class SimpleCombatModel extends CombatModel {
 
             // Base defence
             result.add(new Modifier(Modifier.DEFENCE,
-                                    defenderUnit.getType().getBaseDefence(),
+                                    defenderUnit.getType().getBaseDefence()
+                    + ((defenderUnit.getArmy() == null) ? 0
+                        : (float)defenderUnit.getArmy().getDefence()),
                                     ModifierType.ADDITIVE,
                                     Specification.BASE_DEFENCE_SOURCE,
                                     Modifier.BASE_COMBAT_INDEX));

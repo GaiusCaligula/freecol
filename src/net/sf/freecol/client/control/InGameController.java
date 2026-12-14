@@ -59,6 +59,7 @@ import net.sf.freecol.common.debug.FreeColDebugger;
 import net.sf.freecol.common.i18n.Messages;
 import net.sf.freecol.common.i18n.NameCache;
 import net.sf.freecol.common.io.FreeColDirectories;
+import net.sf.freecol.common.networking.RaiseArmyMessage;
 import net.sf.freecol.common.networking.SetColonyPolicyMessage;
 import net.sf.freecol.common.model.Ability;
 import net.sf.freecol.common.model.AbstractGoods;
@@ -2687,6 +2688,15 @@ public final class InGameController extends FreeColClientHolder {
         invokeLater(() -> {
             getGUI().animateUnitMove(unit, oldTile, newTile);
         });
+    }
+
+    /**
+     * Calls up an army from a colony.
+     */
+    public boolean raiseArmy(RaiseArmyMessage message) {
+        final boolean ret = requireOurTurn() && askServer().raiseArmy(message);
+        if (ret) updateGUI(null, false);
+        return ret;
     }
 
     /**

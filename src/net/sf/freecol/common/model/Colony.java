@@ -174,6 +174,16 @@ public class Colony extends Settlement implements TradeLocation {
         return consumer == this.buildQueue;
     }
 
+    /**
+     * @return The size of the colony as far as building is concerned:
+     *     its colonists, or one for every hundred people if it has groups.
+     */
+    public int getSizeForBuilding() {
+        return (this.community == null) ? getUnitCount()
+            : Math.max(getUnitCount(), (int)Math.round(this.community
+                    .getPopulation() / Community.HOUSEHOLD));
+    }
+
     public Community getCommunity() {
         return this.community;
     }
@@ -1113,7 +1123,7 @@ public class Colony extends Settlement implements TradeLocation {
             return NoBuildReason.NOT_BUILDING;
         } else if (!buildableType.needsGoodsToBuild()) {
             return NoBuildReason.NOT_BUILDABLE;
-        } else if (buildableType.getRequiredPopulation() > getUnitCount()) {
+        } else if (buildableType.getRequiredPopulation() > getSizeForBuilding()) {
             return NoBuildReason.POPULATION_TOO_SMALL;
         } else if (buildableType.hasAbility(Ability.COASTAL_ONLY)
                 && !getTile().isCoastland()) {

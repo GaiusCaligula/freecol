@@ -237,6 +237,13 @@ public abstract class ServerAPI {
     }
 
     /**
+     * Server query-response to call up an army.
+     */
+    public boolean raiseArmy(RaiseArmyMessage message) {
+        return ask(message);
+    }
+
+    /**
      * Server query-response for assigning a teacher.
      *
      * @param student The student {@code Unit}.

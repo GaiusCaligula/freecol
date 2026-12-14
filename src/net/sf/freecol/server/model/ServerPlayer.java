@@ -126,6 +126,8 @@ import net.sf.freecol.common.networking.IndianDemandMessage;
 import net.sf.freecol.common.networking.LootCargoMessage;
 import net.sf.freecol.common.networking.MonarchActionMessage;
 import net.sf.freecol.common.networking.SetDeadMessage;
+import net.sf.freecol.common.model.pop.Army;
+import net.sf.freecol.common.model.pop.Stratum;
 import net.sf.freecol.common.option.GameOptions;
 import net.sf.freecol.common.option.IntegerOption;
 import net.sf.freecol.common.util.LogBuilder;
@@ -2354,8 +2356,17 @@ outer:  for (Effect effect : effects) {
                                             + result);
         }
         
+        // The victors pay a price too.
+        final Unit victor = (result == CombatEffectType.NO_RESULT || !isAttack)
+            ? null
+            : (result == CombatEffectType.WIN) ? attackerUnit : defenderUnit;
+        if (victor != null && victor.getArmy() != null) {
+            csArmyLosses(victor, VICTORY_LOSSES, cs);
+        }
+
         // Now process the details.
-        boolean attackerTileDirty = false;
+        boolean attackerTileDirty = victor != null && victor == attackerUnit
+            && victor.getArmy() != null;
         boolean defenderTileDirty = false;
         boolean moveAttacker = false;
         boolean burnedNativeCapital = false;
@@ -3940,6 +3951,39 @@ outer:  for (Effect effect : effects) {
         }
     }
 
+    /** The share of an army that falls when it is beaten, or wins. */
+    private static final double ROUT_LOSSES = 0.35;
+    private static final double VICTORY_LOSSES = 0.08;
+
+    /**
+     * Some of an army die, and are lost to the city they came from.
+     *
+     * @param unit The army.
+     * @param share The share of its men who fall.
+     * @param cs A {@code ChangeSet} to update.
+     */
+    private void csArmyLosses(Unit unit, double share, ChangeSet cs) {
+        final Army army = unit.getArmy();
+        final ServerPlayer owner = (ServerPlayer)unit.getOwner();
+        final java.util.Map<Stratum, Double> dead = army.takeLosses(share);
+        final Colony home = getGame().getFreeColGameObject(army.getHomeId(),
+                                                           Colony.class);
+        final double fallen = dead.values().stream()
+            .mapToDouble(Double::doubleValue).sum();
+        if (home != null && !home.isDisposed() && home.getOwner() == owner
+            && home.getCommunity() != null) {
+            home.getCommunity().takeCasualties(dead);
+            home.invalidateCache();
+            cs.add(See.only(owner), home);
+        }
+        cs.addMessage(owner,
+            new ModelMessage(ModelMessage.MessageType.COMBAT_RESULT,
+                             "combat.army.losses", unit)
+                .addAmount("%dead%", (int)Math.round(fallen))
+                .addAmount("%left%", (int)Math.round(army.getSize())));
+        cs.add(See.only(owner), unit);
+    }
+
     /**
      * Slaughter a unit.
      *
@@ -3948,6 +3992,12 @@ outer:  for (Effect effect : effects) {
      * @param cs A {@code ChangeSet} to update.
      */
     private void csSlaughterUnit(Unit winner, Unit loser, ChangeSet cs) {
+        // A beaten army is bled, not wiped out, until too few remain.
+        final Army army = loser.getArmy();
+        if (army != null) {
+            csArmyLosses(loser, ROUT_LOSSES, cs);
+            if (army.getSize() >= Army.MINIMUM) return;
+        }
         final Player winnerPlayer = winner.getOwner();
         final StringTemplate winnerNation = winner.getApparentOwnerName();
         final Location winnerLoc = (winner.isInColony()) ? winner.getColony()

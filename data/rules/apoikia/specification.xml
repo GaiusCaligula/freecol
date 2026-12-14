@@ -9,6 +9,13 @@
 -->
 <freecol-specification id="apoikia" version="0.1" extends="freecol">
 
+  <unit-types>
+    <!-- Citizens and others called up from a colony.  The strength
+         given here is what an army has before its men are counted. -->
+    <unit-type id="model.unit.levyArmy" extends="wagon" offence="1"
+               defence="2" movement="3" score-value="0" space-taken="2"/>
+  </unit-types>
+
   <indian-nation-types>
     <!-- The peoples of the standard rules -->
     <delete id="model.nationType.inca"/>

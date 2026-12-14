@@ -468,7 +468,7 @@ public final class ColonyPanel extends PortPanel
 
         if (usesGroups()) {
             societyPanel = new SocietyPanel(freeColClient, colony,
-                                            isEditable());
+                                            isEditable(), this::update);
             societyScroll = new JScrollPane(societyPanel,
                 ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED) {
@@ -1377,7 +1377,7 @@ public final class ColonyPanel extends PortPanel
                 abandon = true;
             } else if ((buildable = colony.getCurrentlyBuilding()) != null) {
                 int required = buildable.getRequiredPopulation();
-                if (required > colony.getUnitCount()
+                if (required > colony.getSizeForBuilding()
                     && !getGUI().modalConfirmDialog(null, StringTemplate
                         .template("colonyPanel.reducePopulation")
                             .addName("%colony%", colony.getName())
