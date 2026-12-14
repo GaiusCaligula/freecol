@@ -22,11 +22,13 @@ package net.sf.freecol.common.model.pop;
 import static net.sf.freecol.common.model.pop.Stratum.*;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -64,20 +66,87 @@ public class Community {
     private double levy = 0.0;
     private double tradeVolume = 0.0;
     /** The colonist units already counted into the population. */
+    /** Raw goods grown and finished goods made this season. */
+    private final Map<Good, Double> season = new EnumMap<>(Good.class);
     private final Set<String> colonists = new LinkedHashSet<>();
 
     /** People brought by each colonist unit. */
     public static final double HOUSEHOLD = 100.0;
 
+    /** The classes that are taxed separately. */
+    public enum Tier { RICH, MIDDLE, POOR }
+
+    /** The tax rate that neither angers nor soothes. */
+    public static final double FAIR_TAX = 0.15;
+
+    /** The part of a striker's labour still spent on their own food. */
+    private static final double SUBSISTENCE = 0.7;
+
+    /** Warehouse units for each unit of goods taken in tax. */
+    private static final double WAREHOUSE_SCALE = 10.0;
+
+    private final Map<Tier, Double> taxes = new EnumMap<>(Tier.class);
+    /** The stratum the government encourages, or null. */
+    private Stratum focus = null;
+    /** Extra output from improved workshops, for each finished good. */
+    private final Map<Good, Double> workshops = new EnumMap<>(Good.class);
+    private boolean hasOre = false;
+    /** What reached the warehouse this season, by goods type identifier. */
+    private final Map<String, Double> output = new TreeMap<>();
+
     public static final String TAG = "community";
     private static final String GROUP_TAG = "popGroup";
     private static final String STORE_TAG = "popStore";
     private static final String COLONIST_TAG = "popColonist";
+    private static final String OUTPUT_TAG = "popOutput";
 
     public Community(double farmLand) {
         this.farmLand = farmLand;
         for (Stratum s : Stratum.values()) groups.put(s, new PopGroup(s));
         setResources(0.25, 0.25, 0.25, 0.25);
+        for (Tier t : Tier.values()) this.taxes.put(t, FAIR_TAX);
+    }
+
+    public double getTax(Tier t) { return this.taxes.get(t); }
+
+    public void setTax(Tier t, double rate) {
+        this.taxes.put(t, Math.max(0.0, Math.min(0.5, rate)));
+    }
+
+    public Stratum getFocus() { return this.focus; }
+
+    public void setFocus(Stratum focus) { this.focus = focus; }
+
+    public void setWorkshop(Good finished, double bonus) {
+        this.workshops.put(finished, Math.max(0.0, bonus));
+    }
+
+    public void setOre(boolean hasOre) { this.hasOre = hasOre; }
+
+    /** @return The warehouse goods of the last season, by identifier. */
+    public Map<String, Double> getOutput() {
+        return Collections.unmodifiableMap(this.output);
+    }
+
+    public static Tier tierOf(Stratum s) {
+        switch (s) {
+        case ARISTOCRATS: return Tier.RICH;
+        case FARMERS: case ARTISANS: case METICS: return Tier.MIDDLE;
+        default: return Tier.POOR;
+        }
+    }
+
+    /** @return The share of produce taken, weighted by wealth. */
+    public double getTaxShare() {
+        double weight = 0.0, sum = 0.0;
+        for (PopGroup g : groups.values()) {
+            final Tier t = tierOf(g.getStratum());
+            final double w = g.getSize()
+                * ((t == Tier.RICH) ? 6.0 : (t == Tier.MIDDLE) ? 2.0 : 1.0);
+            weight += w;
+            sum += w * getTax(t);
+        }
+        return (weight <= 0) ? 0.0 : sum / weight;
     }
 
     /** Set how the land divides between the four raw goods. */
@@ -178,6 +247,12 @@ public class Community {
         xw.writeAttribute("openness", String.valueOf(this.openness));
         xw.writeAttribute("levy", String.valueOf(this.levy));
         xw.writeAttribute("trade", String.valueOf(this.tradeVolume));
+        for (Tier t : Tier.values()) {
+            xw.writeAttribute("tax" + t.name(), String.valueOf(getTax(t)));
+        }
+        if (this.focus != null) {
+            xw.writeAttribute("focus", this.focus.name());
+        }
         for (Good raw : this.resources.keySet()) {
             xw.writeAttribute("land" + raw.name(),
                               String.valueOf(this.resources.get(raw)));
@@ -199,6 +274,12 @@ public class Community {
             xw.writeAttribute("amount", String.valueOf(e.getValue()));
             xw.writeEndElement();
         }
+        for (Map.Entry<String, Double> e : this.output.entrySet()) {
+            xw.writeStartElement(OUTPUT_TAG);
+            xw.writeAttribute("good", e.getKey());
+            xw.writeAttribute("amount", String.valueOf(e.getValue()));
+            xw.writeEndElement();
+        }
         for (String id : this.colonists) {
             xw.writeStartElement(COLONIST_TAG);
             xw.writeAttribute("unit", id);
@@ -214,6 +295,13 @@ public class Community {
         c.openness = number(xr, "openness");
         c.levy = number(xr, "levy");
         c.tradeVolume = number(xr, "trade");
+        for (Tier t : Tier.values()) {
+            if (xr.getAttributeValue(null, "tax" + t.name()) != null) {
+                c.taxes.put(t, number(xr, "tax" + t.name()));
+            }
+        }
+        final String focused = xr.getAttributeValue(null, "focus");
+        if (focused != null) c.focus = Stratum.valueOf(focused);
         for (Good raw : c.resources.keySet()) {
             c.resources.put(raw, number(xr, "land" + raw.name()));
         }
@@ -227,6 +315,9 @@ public class Community {
                              number(xr, "foodMet"), number(xr, "comfortMet"));
             } else if (STORE_TAG.equals(tag)) {
                 c.stores.put(Good.valueOf(xr.getAttributeValue(null, "good")),
+                             number(xr, "amount"));
+            } else if (OUTPUT_TAG.equals(tag)) {
+                c.output.put(xr.getAttributeValue(null, "good"),
                              number(xr, "amount"));
             } else if (COLONIST_TAG.equals(tag)) {
                 c.colonists.add(xr.getAttributeValue(null, "unit"));
@@ -328,23 +419,84 @@ public class Community {
         final double cropShare = (getStore(Good.GRAIN) > 2 * need) ? 0.4 : 0.2;
         spare += onLand * cropShare;
         onLand *= 1.0 - cropShare;
-        addStore(Good.GRAIN, onLand / 100
+        // Strikers still tend their own plots: they withhold their
+        // labour from others, they do not choose to starve.
+        double idle = 0.0;
+        for (Stratum st : new Stratum[] { FARMERS, HELLENISED, SLAVES,
+                                          THETES }) {
+            idle += getGroup(st).getSize() * getGroup(st).getStrikeShare();
+        }
+        final double subsistence = Math.min(SUBSISTENCE * idle,
+            Math.max(0.0, this.farmLand - onLand));
+        addStore(Good.GRAIN, (onLand + subsistence) / 100
             * ((season == Season.AUTUMN) ? AUTUMN_YIELD : SPRING_YIELD));
 
         final Good[] raws = { Good.GRAPES, Good.OLIVES, Good.WOOL, Good.CLAY };
+        this.season.clear();
         for (Good raw : raws) {
-            addStore(raw, spare * this.resources.get(raw) / 100 * RAW_YIELD);
+            final double grown = spare * this.resources.get(raw) / 100
+                * RAW_YIELD;
+            addStore(raw, grown);
+            this.season.put(raw, grown);
         }
+        craft(raws);
+        collect(raws);
+    }
+
+    /** Artisans choose for themselves what is worth making. */
+    private void craft(Good[] raws) {
         double capacity = (workers(ARTISANS) + workers(METICS)) / 100
             * CRAFT_YIELD;
-        final double stock = java.util.Arrays.stream(raws)
-            .mapToDouble(this::getStore).sum();
-        final double used = (stock <= 0) ? 0.0 : Math.min(1.0, capacity / stock);
-        for (Good raw : raws) {
-            final double made = getStore(raw) * used;
-            addStore(raw, -made);
-            addStore(raw.getProduct(), made);
+        // Effort goes where goods are scarce; a second round uses up
+        // the time of those who ran out of materials.
+        for (int round = 0; round < 2 && capacity > 1e-9; round++) {
+            final Map<Good, Double> wish = new EnumMap<>(Good.class);
+            double total = 0.0;
+            for (Good raw : raws) {
+                if (getStore(raw) <= 1e-9) continue;
+                final Good made = raw.getProduct();
+                final double w = 0.1
+                    + Math.max(0.0, 2 * demand(made) - getStore(made))
+                    + this.workshops.getOrDefault(made, 0.0);
+                wish.put(raw, w);
+                total += w;
+            }
+            if (total <= 0) break;
+            final double offered = capacity;
+            for (Map.Entry<Good, Double> e : wish.entrySet()) {
+                final Good raw = e.getKey();
+                final double used = Math.min(getStore(raw),
+                    offered * e.getValue() / total);
+                addStore(raw, -used);
+                addStore(raw.getProduct(), used * (1.0
+                    + this.workshops.getOrDefault(raw.getProduct(), 0.0)));
+                this.season.merge(raw.getProduct(), used, Double::sum);
+                capacity -= used;
+            }
         }
+    }
+
+    /** Take the state's share of the season's work for the warehouse. */
+    private void collect(Good[] raws) {
+        this.output.clear();
+        final double share = getTaxShare();
+        for (Map.Entry<Good, Double> e : this.season.entrySet()) {
+            final double taken = Math.min(getStore(e.getKey()),
+                                          e.getValue() * share);
+            addStore(e.getKey(), -taken);
+            deliver(e.getKey().getGoodsId(), taken * WAREHOUSE_SCALE);
+        }
+        deliver("model.goods.hammers",
+                0.1 * (workers(THETES) + workers(ARTISANS)));
+        if (this.hasOre) {
+            deliver("model.goods.tools", 0.05 * workers(ARTISANS));
+        }
+        deliver("model.goods.bells", 0.03 * getCitizens());
+        deliver("model.goods.crosses", 0.01 * getPopulation());
+    }
+
+    private void deliver(String goodsId, double amount) {
+        if (amount > 0) this.output.merge(goodsId, amount, Double::sum);
     }
 
     /**
@@ -438,6 +590,10 @@ public class Community {
             default:
                 break;
             }
+            // Heavy taxes are resented by those who pay them.
+            if (g.getStratum() != SLAVES) {
+                d += 1.5 * (getTax(tierOf(g.getStratum())) - FAIR_TAX);
+            }
             g.changeMilitancy(d);
             g.changeConsciousness(0.03 * this.openness
                 + ((g.getMilitancy() > 5) ? 0.1 : 0.0) - 0.01);
@@ -478,9 +634,18 @@ public class Community {
         if (getGroup(HELLENISED).getComfortMet() > 0.6) {
             move(HELLENISED, METICS, 0.005);
         }
+        // National focus encourages people into one walk of life
+        if (this.focus == FARMERS && landlessShare() <= 0) {
+            move(THETES, FARMERS, 0.01);
+        } else if (this.focus == ARTISANS) {
+            move(THETES, ARTISANS, 0.01);
+        } else if (this.focus == ARISTOCRATS) {
+            move(FARMERS, ARISTOCRATS, 0.002);
+        }
         // Trade draws newcomers, who unsettle the poor
-        final double newcomers = Math.min(this.tradeVolume * 1.0,
-                                          getPopulation() * 0.01);
+        final double welcome = (this.focus == METICS) ? 1.5 : 1.0;
+        final double newcomers = Math.min(this.tradeVolume * welcome,
+                                          getPopulation() * 0.01 * welcome);
         if (newcomers > 0) {
             getGroup(METICS).add(newcomers, 1.0, 2.0);
             getGroup(THETES).changeMilitancy(40.0 * newcomers

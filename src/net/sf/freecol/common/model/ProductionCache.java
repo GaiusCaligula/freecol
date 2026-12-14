@@ -24,9 +24,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Set;
 import java.util.function.Function;
 
+import net.sf.freecol.common.model.pop.Community;
 import net.sf.freecol.common.option.GameOptions;
 import static net.sf.freecol.common.util.CollectionUtils.*;
 
@@ -114,29 +116,57 @@ public class ProductionCache {
         goodsUsed.clear();
         ProductionMap production = new ProductionMap();
 
-        for (ColonyTile colonyTile : colony.getColonyTiles()) {
-            ProductionInfo info = colonyTile.getBasicProductionInfo();
-            production.add(info.getProduction());
-            productionAndConsumption.put(colonyTile, info);
-            for (AbstractGoods goods : info.getProduction()) {
-                goodsUsed.add(goods.getType());
-                netProduction.incrementCount(goods.getType().getStoredAs(),
-                                             goods.getAmount());
+        // Where there are population groups, they do all the producing
+        // and only construction draws on the warehouse.
+        final Community community = colony.getCommunity();
+        if (community != null) {
+            ProductionInfo info = new ProductionInfo();
+            for (Entry<String, Double> e : community.getOutput().entrySet()) {
+                final GoodsType type = spec.getGoodsType(e.getKey());
+                final int amount = (int)Math.round(e.getValue());
+                if (type == null || amount <= 0) continue;
+                final AbstractGoods made = new AbstractGoods(type, amount);
+                info.addProduction(made);
+                production.add(made);
+                goodsUsed.add(type);
+                netProduction.incrementCount(type.getStoredAs(), amount);
             }
-        }
+            productionAndConsumption.put(community, info);
+            // The rest of the game (the AI not least) still asks what
+            // each place of work and each colonist makes: nothing.
+            for (WorkLocation wl : colony.getAllWorkLocationsList()) {
+                productionAndConsumption.put(wl, new ProductionInfo());
+            }
+            for (Consumer consumer : colony.getConsumers()) {
+                productionAndConsumption.put(consumer, new ProductionInfo());
+            }
+        } else {
+            for (ColonyTile colonyTile : colony.getColonyTiles()) {
+                ProductionInfo info = colonyTile.getBasicProductionInfo();
+                production.add(info.getProduction());
+                productionAndConsumption.put(colonyTile, info);
+                for (AbstractGoods goods : info.getProduction()) {
+                    goodsUsed.add(goods.getType());
+                    netProduction.incrementCount(goods.getType().getStoredAs(),
+                                                 goods.getAmount());
+                }
+            }
 
-        // Add bell production to compensate for the units-that-use-no-bells
-        // as this is not handled by the unit conumption.
-        int unitsThatUseNoBells
-            = spec.getInteger(GameOptions.UNITS_THAT_USE_NO_BELLS);
-        int amount = Math.min(unitsThatUseNoBells, colony.getUnitCount());
-        ProductionInfo bellsInfo = new ProductionInfo();
-        bellsInfo.addProduction(new AbstractGoods(bells, amount));
-        productionAndConsumption.put(this, bellsInfo);
-        netProduction.incrementCount(bells, amount);
+            // Add bell production to compensate for the units-that-use-no-bells
+            // as this is not handled by the unit conumption.
+            int unitsThatUseNoBells
+                = spec.getInteger(GameOptions.UNITS_THAT_USE_NO_BELLS);
+            int amount = Math.min(unitsThatUseNoBells, colony.getUnitCount());
+            ProductionInfo bellsInfo = new ProductionInfo();
+            bellsInfo.addProduction(new AbstractGoods(bells, amount));
+            productionAndConsumption.put(this, bellsInfo);
+            netProduction.incrementCount(bells, amount);
+        }
 
         List<AbstractGoods> goods = new ArrayList<>();
         for (Consumer consumer : colony.getConsumers()) {
+            if (community != null
+                && !colony.isConstructionQueue(consumer)) continue;
             List<Modifier> modifiers = toList(consumer
                 .getConsumptionModifiers(Modifier.CONSUME_ONLY_SURPLUS_PRODUCTION));
             goods.clear();

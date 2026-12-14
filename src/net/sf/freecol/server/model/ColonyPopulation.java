@@ -24,6 +24,7 @@ import static net.sf.freecol.common.model.pop.Stratum.*;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.sf.freecol.common.model.Building;
 import net.sf.freecol.common.model.Colony;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.ModelMessage;
@@ -72,9 +73,11 @@ final class ColonyPopulation {
             community.addStore(Good.GRAIN, community.getPopulation() / 50);
         }
 
+        equip(community, colony);
         final int before = level(community.getStrikeShare());
         community.step((colony.getGame().getTurn().getSeason() == 1)
             ? Community.Season.AUTUMN : Community.Season.SPRING);
+        colony.invalidateCache();
         final int after = level(community.getStrikeShare());
         if (after != before) {
             final String key = (after > before)
@@ -88,6 +91,28 @@ final class ColonyPopulation {
                     .addAmount("%percent%", (int)Math.round(100
                             * community.getStrikeShare())));
         }
+    }
+
+    /** Tell the groups what workshops and mines they have to hand. */
+    private static void equip(Community community, Colony colony) {
+        final Good[] finished = { Good.WINE, Good.OIL,
+                                  Good.TEXTILES, Good.POTTERY };
+        for (Good good : finished) {
+            int level = 1;
+            for (Building b : colony.getBuildings()) {
+                if (b.getOutputs().anyMatch(ag
+                        -> good.getGoodsId().equals(ag.getType().getId()))) {
+                    level = Math.max(level, b.getType().getLevel());
+                }
+            }
+            community.setWorkshop(good, 0.5 * (level - 1));
+        }
+        final Specification spec = colony.getSpecification();
+        boolean ore = potential(spec, colony.getTile(), "model.goods.ore") > 0;
+        for (Tile t : colony.getTile().getSurroundingTiles(1)) {
+            ore |= potential(spec, t, "model.goods.ore") > 0;
+        }
+        community.setOre(ore);
     }
 
     /** How serious a share of people refusing to work is. */

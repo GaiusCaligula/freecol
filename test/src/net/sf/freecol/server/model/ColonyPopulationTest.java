@@ -1,12 +1,15 @@
 package net.sf.freecol.server.model;
 
 import net.sf.freecol.common.model.Colony;
+import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.Player;
 import net.sf.freecol.common.model.Specification;
 import net.sf.freecol.common.model.Tile;
 import net.sf.freecol.common.model.Turn;
+import net.sf.freecol.common.model.WorkLocation;
 import net.sf.freecol.common.model.pop.Community;
 import net.sf.freecol.common.model.pop.Stratum;
+import net.sf.freecol.common.networking.SetColonyPolicyMessage;
 import net.sf.freecol.server.ServerTestHelper;
 import net.sf.freecol.util.test.FreeColTestCase;
 
@@ -52,6 +55,45 @@ public class ColonyPopulationTest extends FreeColTestCase {
         double before = c.getPopulation();
         ServerTestHelper.newTurn();
         assertTrue(colony.getCommunity().getPopulation() > before);
+    }
+
+    public void testGroupsDoTheProducing() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        Specification spec = colony.getSpecification();
+        GoodsType hammers = spec.getGoodsType("model.goods.hammers");
+        GoodsType food = spec.getPrimaryFoodType();
+        double made = colony.getCommunity().getOutput()
+            .get(hammers.getId());
+        assertEquals((int)Math.round(made),
+                     colony.getNetProductionOf(hammers));
+        // Colonists neither farm nor eat from the warehouse
+        assertEquals(0, colony.getNetProductionOf(food));
+        for (WorkLocation wl : colony.getAllWorkLocationsList()) {
+            assertNotNull(wl.getProductionInfo());
+        }
+        int before = colony.getGoodsCount(hammers);
+        ServerTestHelper.newTurn();
+        assertTrue(colony.getGoodsCount(hammers) > before);
+    }
+
+    public void testGovernmentOrders() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        new SetColonyPolicyMessage(colony, 0.3, 0.15, 0.05, 1.0,
+                                   Stratum.ARTISANS)
+            .serverHandler(ServerTestHelper.getServer(), player);
+        Community c = colony.getCommunity();
+        assertEquals(0.3, c.getTax(Community.Tier.RICH), 1e-9);
+        assertEquals(0.05, c.getTax(Community.Tier.POOR), 1e-9);
+        assertEquals(1.0, c.getOpenness(), 1e-9);
+        assertEquals(Stratum.ARTISANS, c.getFocus());
+        Community saved = colony.copy(colony.getGame(), Colony.class)
+            .getCommunity();
+        assertEquals(0.3, saved.getTax(Community.Tier.RICH), 1e-9);
+        assertEquals(Stratum.ARTISANS, saved.getFocus());
+        assertEquals(c.getOutput(), saved.getOutput());
     }
 
     public void testStandardRulesAreUnaffected() {

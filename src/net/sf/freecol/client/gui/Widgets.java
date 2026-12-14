@@ -73,6 +73,7 @@ import net.sf.freecol.client.gui.dialog.ScaleMapSizeDialog;
 import net.sf.freecol.client.gui.dialog.SelectDestinationDialog;
 import net.sf.freecol.client.gui.dialog.SelectGoodsAmountDialog;
 import net.sf.freecol.client.gui.dialog.VictoryDialog;
+import net.sf.freecol.client.gui.dialog.PopulationDialog;
 import net.sf.freecol.client.gui.dialog.WarehouseDialog;
 import net.sf.freecol.client.gui.option.OptionUI;
 import net.sf.freecol.client.gui.panel.AboutPanel;
@@ -1328,6 +1329,14 @@ public final class Widgets {
      *
      * @param colony The {@code Colony} to display.
      * @return The response returned by the dialog.
+     */
+    public void showPopulationDialog(Colony colony) {
+        this.canvas.showFreeColPanel(new PopulationDialog(this.freeColClient,
+                colony), PopupPosition.CENTERED, true);
+    }
+
+    /**
+     * Show the warehouse of a colony.
      */
     public void showWarehouseDialog(Colony colony, DialogHandler<Boolean> handler) {
         final WarehouseDialog dialog = new WarehouseDialog(this.freeColClient, colony, handler);

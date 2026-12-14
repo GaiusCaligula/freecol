@@ -530,7 +530,7 @@ public class ServerColony extends Colony implements TurnTaker {
         final GoodsContainer container = getGoodsContainer();
 
         for (WorkLocation wl : getCurrentWorkLocationsList()) {
-            if (wl instanceof ServerBuilding) {
+            if (getCommunity() == null && wl instanceof ServerBuilding) {
                 // FIXME: generalize to other WorkLocations?
                 ((ServerBuilding)wl).csCheckMissingInput(getProductionInfo(wl),
                                                          cs);

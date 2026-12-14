@@ -169,12 +169,18 @@ public class Colony extends Settlement implements TradeLocation {
     /** The population groups, or null if the rules do not use them. */
     private Community community = null;
 
+    /** @return True if the consumer is the queue of things to build. */
+    boolean isConstructionQueue(Object consumer) {
+        return consumer == this.buildQueue;
+    }
+
     public Community getCommunity() {
         return this.community;
     }
 
     public void setCommunity(Community community) {
         this.community = community;
+        invalidateCache();
     }
 
 

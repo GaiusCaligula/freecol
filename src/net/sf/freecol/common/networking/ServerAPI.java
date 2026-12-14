@@ -247,6 +247,10 @@ public abstract class ServerAPI {
         return ask(new AssignTeacherMessage(student, teacher));
     }
 
+    public boolean setColonyPolicy(SetColonyPolicyMessage message) {
+        return ask(message);
+    }
+
     /**
      * Server query-response for assigning a trade route to a unit.
      *

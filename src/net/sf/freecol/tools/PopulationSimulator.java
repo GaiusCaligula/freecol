@@ -37,6 +37,18 @@ public class PopulationSimulator {
         run("Wide open trade", 1.0, 0, false);
         run("War every autumn", 0.4, 60, false);
         run("War every spring", 0.4, 60, true);
+        for (double tax : new double[] { 0.05, 0.3 }) {
+            final Community c = founding();
+            c.setOpenness(0.4);
+            for (Community.Tier t : Community.Tier.values()) c.setTax(t, tax);
+            for (int i = 0; i < 40; i++) {
+                c.step((i % 2 == 0) ? Community.Season.SPRING
+                    : Community.Season.AUTUMN);
+            }
+            System.out.printf(Locale.US,
+                "%n== Tax %.0f%%, after 20 years ==%n  unrest %.1f, warehouse %s%n",
+                100 * tax, c.getUnrest(), c.getOutput());
+        }
     }
 
     private static void run(String name, double openness, double men,

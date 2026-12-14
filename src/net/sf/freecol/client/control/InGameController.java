@@ -59,6 +59,7 @@ import net.sf.freecol.common.debug.FreeColDebugger;
 import net.sf.freecol.common.i18n.Messages;
 import net.sf.freecol.common.i18n.NameCache;
 import net.sf.freecol.common.io.FreeColDirectories;
+import net.sf.freecol.common.networking.SetColonyPolicyMessage;
 import net.sf.freecol.common.model.Ability;
 import net.sf.freecol.common.model.AbstractGoods;
 import net.sf.freecol.common.model.BuildableType;
@@ -2719,6 +2720,10 @@ public final class InGameController extends FreeColClientHolder {
             updateGUI(null, false);
         }
         return ret;
+    }
+
+    public boolean setColonyPolicy(SetColonyPolicyMessage message) {
+        return requireOurTurn() && askServer().setColonyPolicy(message);
     }
 
     /**
