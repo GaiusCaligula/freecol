@@ -2591,13 +2591,6 @@ public class GUI extends FreeColClientHolder {
     public void showVictoryDialog(DialogHandler<Boolean> handler) {}
 
     /**
-     * Show the people of a colony and how they are governed.
-     *
-     * @param colony The {@code Colony} to display.
-     */
-    public void showPopulationDialog(Colony colony) {  }
-
-    /**
      * Show the warehouse dialog for a colony.
      *
      * Run out of ColonyPanel, so the tile is already displayed.

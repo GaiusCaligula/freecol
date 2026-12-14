@@ -2838,14 +2838,6 @@ public class SwingGUI extends GUI {
      * {@inheritDoc}
      */
     @Override
-    public void showPopulationDialog(Colony colony) {
-        this.widgets.showPopulationDialog(colony);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
     public void showWarehouseDialog(Colony colony, DialogHandler<Boolean> handler) {
         this.widgets.showWarehouseDialog(colony, handler);
     }

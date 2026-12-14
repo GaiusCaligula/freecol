@@ -3,8 +3,10 @@
 Population groups replace FreeCol's individual colonists, along the lines
 of Victoria 2. In an Apoikia game the groups do all of a settlement's
 producing. Nobody is assigned to a job: the groups work by themselves and
-the player steers them. The **Population** button on the colony screen shows
-them and sets the orders. **They do not yet affect combat.** The model lives
+the player steers them. The colony screen shows the groups, the government's
+orders and the public works in place of FreeCol's buildings and tiles.
+Colonist units in residence are shown as settlers, to be dragged in or out.
+**The groups do not yet affect combat.** The model lives
 in `net.sf.freecol.common.model.pop` and can also run alone:
 
     java -cp FreeCol.jar net.sf.freecol.tools.PopulationSimulator
@@ -84,6 +86,6 @@ draws on it. Improved workshop buildings raise the output of their good.
 1. Model and tests (done).
 2. Settlements hold groups and save them; the model runs each turn (done).
 3. Groups take over production from colonist units (done).
-4. New colony screen; the old one still shows tiles and buildings to staff.
+4. New colony screen (done).
 5. Hoplite levies replace soldier units in combat.
 6. Computer players, events and polis-wide politics.

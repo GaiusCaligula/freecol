@@ -164,8 +164,6 @@ public final class ColonyPanel extends PortPanel
             .withButtonStyle(ButtonStyle.SIMPLE);
 
     // Only present in debug mode
-    private final JButton populationButton
-        = new FreeColButton(Messages.message("colonyPanel.population"));
     private JButton setGoodsButton = null;
     private JButton traceWorkButton = null;
 
@@ -180,6 +178,11 @@ public final class ColonyPanel extends PortPanel
 
     // Subparts
     private final JComboBox<Colony> nameBox = new JComboBox<>();
+
+    /** Shown instead of buildings and tiles where there are groups. */
+    private SocietyPanel societyPanel;
+    private JScrollPane societyScroll;
+    private SettlerPanel settlerPanel;
 
     private JPanel netProductionPanel = null;
 
@@ -463,6 +466,25 @@ public final class ColonyPanel extends PortPanel
         SwingUtilities.replaceUIInputMap(this.nameBox,
             JComponent.WHEN_IN_FOCUSED_WINDOW, nameIM);
 
+        if (usesGroups()) {
+            societyPanel = new SocietyPanel(freeColClient, colony,
+                                            isEditable());
+            societyScroll = new JScrollPane(societyPanel,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED) {
+
+                @Override
+                public Dimension getPreferredSize() {
+                    return new Dimension(1, 1);
+                }
+            };
+            societyScroll.setOpaque(false);
+            societyScroll.getViewport().setOpaque(false);
+            societyScroll.setBorder(null);
+            societyScroll.getVerticalScrollBar().setUnitIncrement(16);
+            settlerPanel = new SettlerPanel();
+        }
+
         if (getGUI().getMapViewDimension().height < getImageLibrary().scaleInt(850)) {
             /*
              * TODO: Remove all borders and show the panel covering the
@@ -575,7 +597,8 @@ public final class ColonyPanel extends PortPanel
         }
         
         final BufferedImage upperRightBackground = getImageLibrary().getColonyUpperRightBackground();
-        if (upperRightBackground != null) {
+        // Its counters are for colonists and royalists
+        if (upperRightBackground != null && !usesGroups()) {
             final Insets insets = getInsets();
             int x = size.width - upperRightBackground.getWidth() - insets.right;
             int y = insets.top;
@@ -768,6 +791,13 @@ public final class ColonyPanel extends PortPanel
      *
      * @param colony The new colony value.
      */
+    private boolean usesGroups() {
+        final Specification spec = getSpecification();
+        return spec.hasOption("model.option.populationGroups",
+                              BooleanOption.class)
+            && spec.getBoolean("model.option.populationGroups");
+    }
+
     private synchronized void setColony(Colony colony) {
         this.colony = colony;
     }
@@ -834,29 +864,44 @@ public final class ColonyPanel extends PortPanel
         tilesPanel.initialize();
         warehousePanel.initialize();
 
-        final Dimension tilesScrollDimension = getTilesPanelGuiScaledDimension();
-        add(buildingsScroll, "span 1 4, grow");
+        if (usesGroups()) {
+            add(societyScroll, "span 1 4, grow");
+            societyPanel.update();
+            settlerPanel.initialize();
+
+            upperRightPanel = new JPanel(new MigLayout(
+                    "wrap 1, ins 7 7 7 7, gap 0 6", "[center]"));
+            upperRightPanel.setOpaque(false);
+            upperRightPanel.add(new JLabel(Messages
+                    .message("colonyPanel.population.settlers")));
+            upperRightPanel.add(settlerPanel, "grow, wmin 367, height 150!");
+            upperRightPanel.add(netProductionPanel, "grow, wmax 384, height 68!");
+            upperRightPanel.add(constructionPanel, "grow, top, wmax 367, height 90");
+        } else {
+            final Dimension tilesScrollDimension = getTilesPanelGuiScaledDimension();
+            add(buildingsScroll, "span 1 4, grow");
         
-        upperRightPanel = new JPanel(new MigLayout("wrap 1, ins 7 7 7 7, gap 0 0", "[center]")) {
-            {
-                /*
-                 * XXX: This hack has been used before for creating the tooltip,
-                 *      but there have to be another better solution.
-                 */
-                setToolTipText(" ");
-            }
+            upperRightPanel = new JPanel(new MigLayout("wrap 1, ins 7 7 7 7, gap 0 0", "[center]")) {
+                {
+                    /*
+                     * XXX: This hack has been used before for creating the tooltip,
+                     *      but there have to be another better solution.
+                     */
+                    setToolTipText(" ");
+                }
             
-            @Override
-            public JToolTip createToolTip() {
-                JToolTip toolTip = new RebelToolTip(getFreeColClient(), getColony());
-                return toolTip;
-            }
-        };
-        upperRightPanel.setOpaque(false);
-        upperRightPanel.add(tilesPanel, "width " + tilesScrollDimension.width + "px!, height " + tilesScrollDimension.height +"px!, top, center");
-        upperRightPanel.add(netProductionPanel, "grow, wmax 384, height 68!");
+                @Override
+                public JToolTip createToolTip() {
+                    JToolTip toolTip = new RebelToolTip(getFreeColClient(), getColony());
+                    return toolTip;
+                }
+            };
+            upperRightPanel.setOpaque(false);
+            upperRightPanel.add(tilesPanel, "width " + tilesScrollDimension.width + "px!, height " + tilesScrollDimension.height +"px!, top, center");
+            upperRightPanel.add(netProductionPanel, "grow, wmax 384, height 68!");
         
-        upperRightPanel.add(constructionPanel, "grow, top, wmax 367, height 90");
+            upperRightPanel.add(constructionPanel, "grow, top, wmax 367, height 90");
+        }
         add(upperRightPanel, "span 1 3, growy, gapbefore 53, width 400!, wmax 400");
         
         add(inPortScroll, "span, grow, height 96!, gaptop push");
@@ -865,16 +910,6 @@ public final class ColonyPanel extends PortPanel
         add(warehouseScroll, "span, split, height 48:, grow, gap 0 0 0 0, sgy bottomRow");
         
         add(wrapWithBorder(warehouseButton), "height 48:, growy, gap 0 0 0 0, sgy bottomRow");
-        if (getSpecification().hasOption("model.option.populationGroups",
-                                         BooleanOption.class)
-            && getSpecification().getBoolean("model.option.populationGroups")) {
-            for (ActionListener al : populationButton.getActionListeners()) {
-                populationButton.removeActionListener(al);
-            }
-            populationButton.addActionListener(ae -> getGUI().showPopulationDialog(getColony()));
-            add(wrapWithBorder(populationButton), "height 48:, growy, gap 0 0 0 0, sgy bottomRow");
-        }
-        
         if (setGoodsButton != null) {
             add(wrapWithBorder(setGoodsButton), "height 48:, growy, gap 0 0 0 0, sgy bottomRow");
         }
@@ -929,6 +964,7 @@ public final class ColonyPanel extends PortPanel
             removeMouseListener(listener);
         }
         setTransferHandlers(false);
+        if (settlerPanel != null) settlerPanel.cleanup();
 
         buildingsPanel.cleanup();
         cargoPanel.cleanup();
@@ -948,6 +984,9 @@ public final class ColonyPanel extends PortPanel
             inPortPanel.addMouseListener(releaseListener);
             outsideColonyPanel.addMouseListener(releaseListener);
             warehousePanel.addMouseListener(releaseListener);
+            if (settlerPanel != null) {
+                settlerPanel.addMouseListener(releaseListener);
+            }
         }
     }
 
@@ -956,6 +995,9 @@ public final class ColonyPanel extends PortPanel
         inPortPanel.removeMouseListener(releaseListener);
         outsideColonyPanel.removeMouseListener(releaseListener);
         warehousePanel.removeMouseListener(releaseListener);
+        if (settlerPanel != null) {
+            settlerPanel.removeMouseListener(releaseListener);
+        }
     }
 
     private void setTransferHandlers(boolean enable) {
@@ -964,6 +1006,7 @@ public final class ColonyPanel extends PortPanel
         inPortPanel.setTransferHandler(dth);
         outsideColonyPanel.setTransferHandler(dth);
         warehousePanel.setTransferHandler(dth);
+        if (settlerPanel != null) settlerPanel.setTransferHandler(dth);
     }
 
     /**
@@ -1035,6 +1078,8 @@ public final class ColonyPanel extends PortPanel
         populationPanel.update();
         tilesPanel.update();
         warehousePanel.update();
+        if (societyPanel != null) societyPanel.update();
+        if (settlerPanel != null) settlerPanel.update();
     }
 
     /**
@@ -1299,6 +1344,8 @@ public final class ColonyPanel extends PortPanel
 
     private void updatePopulationPanel() {
         populationPanel.update();
+        if (societyPanel != null) societyPanel.update();
+        if (settlerPanel != null) settlerPanel.update();
     }
 
     private void updateTilesPanel() {
@@ -1657,6 +1704,77 @@ public final class ColonyPanel extends PortPanel
             removeAll();
             setLayout(null);
         }
+    }
+
+    /**
+     * The colonist units living in a colony with population groups.
+     * They are dragged in to settle and out to leave.
+     */
+    public final class SettlerPanel extends UnitPanel implements DropTarget {
+
+        public SettlerPanel() {
+            super("SettlerPanelUI", new WrapLayout(), ColonyPanel.this,
+                  null, ColonyPanel.this.isEditable());
+            setOpaque(false);
+            setBorder(FreeColImageBorder.woodenPanelBorder);
+        }
+
+        @Override
+        protected void update() {
+            removeAll();
+            for (Unit unit : getColony().getUnitList()) {
+                final UnitLabel unitLabel
+                    = new UnitLabel(getFreeColClient(), unit);
+                if (isEditable()) {
+                    unitLabel.setTransferHandler(ColonyPanel.this
+                        .getTransferHandler());
+                    unitLabel.addMouseListener(ColonyPanel.this
+                        .getPressListener());
+                }
+                add(unitLabel);
+            }
+            revalidate();
+            repaint();
+        }
+
+        @Override
+        public boolean accepts(Goods goods) {
+            return false;
+        }
+
+        @Override
+        public boolean accepts(GoodsType goodsType) {
+            return false;
+        }
+
+        @Override
+        public boolean accepts(Unit unit) {
+            return unit.isPerson() && !unit.isCarrier();
+        }
+
+        @Override
+        public void selectLabel() {
+            // do nothing
+        }
+
+        @Override
+        public Component add(Component comp, boolean editState) {
+            if (!editState) return add(comp);
+            if (!(comp instanceof UnitLabel)) return null;
+            final Unit unit = ((UnitLabel)comp).getUnit();
+            if (unit.isInColony()) return null;
+            // Settling is done by way of any place of work
+            for (WorkLocation wl : getColony().getAllWorkLocationsList()) {
+                if (wl.canAdd(unit) && tryWork(unit, wl)) {
+                    ColonyPanel.this.update();
+                    return comp;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public int suggested(GoodsType type) { return -1; } // N/A
     }
 
     /**
