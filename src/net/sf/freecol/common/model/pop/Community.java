@@ -72,7 +72,7 @@ public class Community {
     private final Set<String> colonists = new LinkedHashSet<>();
 
     /** People brought by each colonist unit. */
-    public static final double HOUSEHOLD = 100.0;
+    public static final double HOUSEHOLD = 500.0;
 
     /** The classes that are taxed separately. */
     public enum Tier { RICH, MIDDLE, POOR }
@@ -80,11 +80,17 @@ public class Community {
     /** The tax rate that neither angers nor soothes. */
     public static final double FAIR_TAX = 0.15;
 
-    /** The part of a striker's labour still spent on their own food. */
-    private static final double SUBSISTENCE = 0.7;
-
     /** Warehouse units for each unit of goods taken in tax. */
-    private static final double WAREHOUSE_SCALE = 10.0;
+    private static final double WAREHOUSE_SCALE = 10.0 * 100 / HOUSEHOLD;
+
+    /** Public works are reckoned per household, however big it is. */
+    private static final double PER_HEAD = 100 / HOUSEHOLD;
+
+    /** Share by which a well fed group grows each season. */
+    private static final double BIRTH_RATE = 0.007;
+
+    /** People for each place on the land at which a city stops growing. */
+    private static final double CROWDED = 1.3;
 
     private final Map<Tier, Double> taxes = new EnumMap<>(Tier.class);
     /** The stratum the government encourages, or null. */
@@ -529,33 +535,26 @@ public class Community {
         // Farmers, locals and slaves work the land first, thetes if room.
         double room = this.farmLand;
         double onLand = 0.0, spare = 0.0;
+        // Nobody strikes against his own dinner: unrest stops the other
+        // work, but the fields are still sown.
         for (Stratum s : new Stratum[] { FARMERS, HELLENISED, SLAVES, THETES }) {
-            final double n = workers(s);
+            final double n = Math.max(0.0, getGroup(s).getSize()
+                - ((s == SLAVES) ? 1.0 : 2.0) * getLevy(s));
             final double used = Math.min(n, room);
             room -= used;
             onLand += used;
-            spare += n - used;
+            spare += (n - used) * (1.0 - getGroup(s).getStrikeShare());
         }
-        // Keep some hands for cash crops when grain is plentiful.
-        final double need = getPopulation() / 100 * FOOD_EATEN;
         // After anyone has gone hungry only grain is sown, or the city
         // starves a little every spring and never calms down.
         final boolean hungry = groups.values().stream()
             .anyMatch(g -> g.getSize() > 0.5 && g.getFoodMet() < 0.95);
+        final double need = getPopulation() / 100 * FOOD_EATEN;
         final double cropShare = hungry ? 0.0
             : (getStore(Good.GRAIN) > 2 * need) ? 0.4 : 0.2;
-        spare += onLand * cropShare;
+        spare += onLand * cropShare * (1.0 - getStrikeShare());
         onLand *= 1.0 - cropShare;
-        // Strikers still tend their own plots: they withhold their
-        // labour from others, they do not choose to starve.
-        double idle = 0.0;
-        for (Stratum st : new Stratum[] { FARMERS, HELLENISED, SLAVES,
-                                          THETES }) {
-            idle += getGroup(st).getSize() * getGroup(st).getStrikeShare();
-        }
-        final double subsistence = Math.min(SUBSISTENCE * idle,
-            Math.max(0.0, this.farmLand - onLand));
-        addStore(Good.GRAIN, (onLand + subsistence) / 100
+        addStore(Good.GRAIN, onLand / 100
             * ((season == Season.AUTUMN) ? AUTUMN_YIELD : SPRING_YIELD));
 
         final Good[] raws = { Good.GRAPES, Good.OLIVES, Good.WOOL, Good.CLAY };
@@ -614,12 +613,12 @@ public class Community {
             deliver(e.getKey().getGoodsId(), taken * WAREHOUSE_SCALE);
         }
         deliver("model.goods.hammers",
-                0.1 * (workers(THETES) + workers(ARTISANS)));
+                0.1 * PER_HEAD * (workers(THETES) + workers(ARTISANS)));
         if (this.hasOre) {
-            deliver("model.goods.tools", 0.05 * workers(ARTISANS));
+            deliver("model.goods.tools", 0.05 * PER_HEAD * workers(ARTISANS));
         }
-        deliver("model.goods.bells", 0.03 * getCitizens());
-        deliver("model.goods.crosses", 0.01 * getPopulation());
+        deliver("model.goods.bells", 0.03 * PER_HEAD * getCitizens());
+        deliver("model.goods.crosses", 0.01 * PER_HEAD * getPopulation());
     }
 
     private void deliver(String goodsId, double amount) {
@@ -737,11 +736,15 @@ public class Community {
     }
 
     private void changeNumbers() {
-        // Births and hunger
+        // Births and hunger.  Families stay small and newcomers sail on as
+        // the land fills up.
+        final double space = Math.max(0.0, Math.min(1.0,
+                (CROWDED * this.farmLand - getPopulation())
+                / ((CROWDED - 1.0) * this.farmLand)));
         for (PopGroup g : groups.values()) {
             if (g.getFoodMet() >= 0.95) {
                 if (g.getStratum() != SLAVES) {
-                    g.add(g.getSize() * 0.004,
+                    g.add(g.getSize() * BIRTH_RATE * space,
                           g.getMilitancy(), g.getConsciousness());
                 }
             } else {

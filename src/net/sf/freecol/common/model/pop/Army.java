@@ -36,10 +36,10 @@ public class Army {
     private static final String MEN_TAG = "levyMen";
 
     /** The fewest men that make an army. */
-    public static final double MINIMUM = 20.0;
+    public static final double MINIMUM = 100.0;
 
     /** Men for each point of combat strength. */
-    private static final double MEN_PER_POINT = 25.0;
+    private static final double MEN_PER_POINT = 125.0;
 
     private final String homeId;
     private final Map<Stratum, Double> men = new EnumMap<>(Stratum.class);

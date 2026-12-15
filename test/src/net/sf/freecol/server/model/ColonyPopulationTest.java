@@ -63,8 +63,8 @@ public class ColonyPopulationTest extends FreeColTestCase {
         ServerTestHelper.newTurn();
         Community c = colony.getCommunity();
         assertNotNull(c);
-        assertEquals(300.0, c.getPopulation(), 5.0);
-        assertTrue(c.getGroup(Stratum.FARMERS).getSize() > 100);
+        assertEquals(1500.0, c.getPopulation(), 25.0);
+        assertTrue(c.getGroup(Stratum.FARMERS).getSize() > 500);
         double before = c.getPopulation();
         ServerTestHelper.newTurn();
         assertTrue(colony.getCommunity().getPopulation() > before);
@@ -126,10 +126,10 @@ public class ColonyPopulationTest extends FreeColTestCase {
         ServerTestHelper.newTurn();
         Community c = colony.getCommunity();
         double people = c.getPopulation();
-        Unit army = raise(colony, 40);
+        Unit army = raise(colony, 200);
         assertNotNull(army);
-        assertEquals(40.0, army.getArmy().getSize(), 1e-6);
-        assertEquals(40.0, c.getLevy(), 1e-6);
+        assertEquals(200.0, army.getArmy().getSize(), 1e-6);
+        assertEquals(200.0, c.getLevy(), 1e-6);
         assertEquals(people, c.getPopulation(), 1e-6);
         assertTrue(army.isOffensiveUnit() && army.isDefensiveUnit());
         assertFalse(army.isPerson());
@@ -138,7 +138,7 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertEquals(colony.getId(), copy.getArmy().getHomeId());
 
         ServerTestHelper.newTurn();
-        assertEquals(40.0, colony.getCommunity().getLevy(), 1e-6);
+        assertEquals(200.0, colony.getCommunity().getLevy(), 1e-6);
         ServerTestHelper.getInGameController()
             .disbandUnit((ServerPlayer)colony.getOwner(), army);
         assertEquals(0.0, colony.getCommunity().getLevy(), 1e-6);
@@ -147,14 +147,14 @@ public class ColonyPopulationTest extends FreeColTestCase {
     public void testTooFewMenMakeNoArmy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();
-        assertNull(raise(colony, 5));
+        assertNull(raise(colony, 25));
         assertEquals(0.0, colony.getCommunity().getLevy(), 1e-6);
     }
 
     public void testBattleBleedsTheCity() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();
-        Unit army = raise(colony, 80);
+        Unit army = raise(colony, 400);
         assertNotNull(army);
         Game game = colony.getGame();
         ServerPlayer player = (ServerPlayer)colony.getOwner();
@@ -178,9 +178,9 @@ public class ColonyPopulationTest extends FreeColTestCase {
         enemy.csCombat(foe, army, crs, null, new ChangeSet());
 
         assertFalse(army.isDisposed());
-        assertEquals(52.0, army.getArmy().getSize(), 1e-6);
-        assertEquals(people - 28, colony.getCommunity().getPopulation(), 1e-6);
-        assertEquals(52.0, colony.getCommunity().getLevy(), 1e-6);
+        assertEquals(260.0, army.getArmy().getSize(), 1e-6);
+        assertEquals(people - 140, colony.getCommunity().getPopulation(), 1e-6);
+        assertEquals(260.0, colony.getCommunity().getLevy(), 1e-6);
     }
 
     public void testPlayersDoNotArmColonists() {

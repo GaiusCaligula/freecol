@@ -29,8 +29,8 @@ and comforts met last season.
 ## Each season
 
 1. Work: grain (autumn is the main harvest), raw goods, then workshops,
-   where artisans make what is shortest. Levied men and strikers do not work. After anyone has gone hungry, the land is
-   sown with grain only.
+   where artisans make what is shortest. Levied men do not work. Strikers still sow their own fields but do no other
+   work. After anyone has gone hungry, the land is sown with grain only.
 2. Tax: the state takes its share of that work for the warehouse.
 3. Barter: surplus goods for missing ones, the rest for grain.
 4. Consumption, in order of rank.
@@ -68,7 +68,7 @@ draws on it. Improved workshop buildings raise the output of their good.
 
 The "The army" page of the colony screen has a slider for each group that can
 be called up. The chosen men march out together as one Levy unit. It needs at
-least 20 men, and replaces FreeCol's soldiers and riders: colonists can no
+least 100 men, and replaces FreeCol's soldiers and riders: colonists can no
 longer be armed, though units that start armed stay so.
 Men under arms do no work, and they stay members of their group at home.
 
@@ -82,7 +82,7 @@ Men under arms do no work, and they stay members of their group at home.
 | Hellenised locals | 1.0 | 0.6 | 10% | 40% |
 | Slaves | 0.3 | 0.3 | 5% | 30% |
 
-The army's attack and defence are the sum of its men's values, divided by 25.
+The army's attack and defence are the sum of its men's values, divided by 125.
 Serving at all brings war weariness among citizens. Taking more of a group
 than it bears has its own price, growing with the excess:
 
@@ -96,20 +96,20 @@ than it bears has its own price, growing with the excess:
 | Hellenised locals | some go back to their people |
 | Slaves | many run away |
 
-A beaten army loses 35% of its men and is destroyed if fewer than 20 are
+A beaten army loses 35% of its men and is destroyed if fewer than 100 are
 left. A victorious one loses 8%. Poorly protected men die first. The dead
 come out of the home settlement's population, and citizen deaths bring grief.
 Disbanding the unit sends the men home.
 
 ## In the game, for now
 
-- Each colonist unit that joins a settlement brings a household of 100
+- Each colonist unit that joins a settlement brings a household of 500
   people, and takes 100 away on leaving. The units themselves no longer
   work or eat.
 - The surrounding land sets how many can farm and which raw goods there are.
 - The groups keep their own stores, separate from the colony's warehouse.
 - Grain stays with the groups; the warehouse receives no food.
-- Each 100 people counts as one for building requirements.
+- Each 500 people counts as one for building requirements.
 - Nothing creates slaves yet.
 - Computer players leave their orders at the defaults.
 - Computer players levy one army to a settlement, within what each group
@@ -135,3 +135,11 @@ Disbanding the unit sends the men home.
 4. New colony screen (done).
 5. Armies levied from the groups replace soldier units in combat (done).
 6. Computer players, events and polis-wide politics.
+
+## Size of settlements
+
+A colonist brings 500 people. A fed group grows by 0.7% a season and trade
+brings newcomers. Births slow as a settlement outgrows its land and stop at
+1.3 people for each place on it, which is about 2,500 to 9,000 people for
+most sites. Newcomers keep arriving, which is what unsettles a full trading
+city.

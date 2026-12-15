@@ -50,7 +50,7 @@ public final class ColonyPopulation {
     public static final String OPTION = "model.option.populationGroups";
 
     /** Farmers employed per unit of grain a surrounding tile can give. */
-    private static final double LAND_PER_GRAIN = 40.0;
+    private static final double LAND_PER_GRAIN = 400.0;
 
     static boolean isEnabled(Specification spec) {
         return spec.hasOption(OPTION, BooleanOption.class)
@@ -163,7 +163,7 @@ public final class ColonyPopulation {
             grain += potential(spec, t, "model.goods.grain")
                 + 0.5 * potential(spec, t, "model.goods.fish");
         }
-        final Community c = new Community(Math.max(200.0,
+        final Community c = new Community(Math.max(2000.0,
                 grain * LAND_PER_GRAIN));
         double[] raw = new double[4];
         final Good[] goods = { Good.GRAPES, Good.OLIVES, Good.WOOL, Good.CLAY };
