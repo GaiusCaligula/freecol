@@ -237,4 +237,27 @@ public class PopulationTest extends TestCase {
         assertTrue("Restless, not paralysed: " + c.getStrikeShare(),
                    c.getStrikeShare() < 0.3);
     }
+
+    public void testRiotsKillRiotersAndDefenders() {
+        final Community c = colony(0.5);
+        run(c, 2);
+        assertNull("Calm city", c.getRiot());
+        c.agitate(THETES, 10);
+        final double thetes = c.getGroup(THETES).getSize();
+        final double citizens = c.getCitizens();
+        run(c, 1);
+        assertNotNull(c.getRiot());
+        assertEquals(THETES, c.getRiot().leaders);
+        assertTrue(c.getRiot().rioters > 0);
+        assertTrue(c.getRiot().others > 0);
+        assertTrue(c.getGroup(THETES).getSize() < thetes);
+    }
+
+    public void testGrumblingIsNotRioting() {
+        final Community c = colony(0.5);
+        c.agitate(THETES, 4.5);
+        run(c, 1);
+        assertNull(c.getRiot());
+        assertTrue(c.getStrikeShare() > 0);
+    }
 }

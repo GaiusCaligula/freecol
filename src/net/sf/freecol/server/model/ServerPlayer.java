@@ -3776,7 +3776,7 @@ outer:  for (Effect effect : effects) {
      * @param building The {@code Building} to damage.
      * @param cs a {@code ChangeSet} value
      */
-    private void csDamageBuilding(Building building, ChangeSet cs) {
+    void csDamageBuilding(Building building, ChangeSet cs) {
         ServerColony colony = (ServerColony)building.getColony();
         Tile copied = colony.getTile().getTileToCache();
         boolean changed = false;

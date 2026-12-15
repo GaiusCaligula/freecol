@@ -681,7 +681,7 @@ public class ServerColony extends Colony implements TurnTaker {
         }
 
         if (ColonyPopulation.isEnabled(spec)) {
-            ColonyPopulation.csNewSeason(this, cs);
+            ColonyPopulation.csNewSeason(this, random, cs);
             cs.add(See.only(owner), this);
         }
 

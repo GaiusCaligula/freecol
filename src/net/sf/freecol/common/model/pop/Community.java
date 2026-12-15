@@ -92,6 +92,32 @@ public class Community {
     /** People for each place on the land at which a city stops growing. */
     private static final double CROWDED = 1.3;
 
+    /** Militancy above which a group turns from refusing work to rioting. */
+    public static final double RIOT_THRESHOLD = 6.0;
+
+    /** What a season of rioting did, for the server to carry out. */
+    public static final class Riot {
+        /** The group whose anger is greatest. */
+        public final Stratum leaders;
+        /** The share of the city in the streets, 0 to 1. */
+        public final double intensity;
+        /** The dead among the rioters. */
+        public final double rioters;
+        /** The dead among everyone else. */
+        public final double others;
+
+        Riot(Stratum leaders, double intensity, double rioters,
+             double others) {
+            this.leaders = leaders;
+            this.intensity = intensity;
+            this.rioters = rioters;
+            this.others = others;
+        }
+    }
+
+    /** The last season's riot, not saved. */
+    private Riot riot = null;
+
     private final Map<Tier, Double> taxes = new EnumMap<>(Tier.class);
     /** The stratum the government encourages, or null. */
     private Stratum focus = null;
@@ -172,6 +198,14 @@ public class Community {
     public double getFarmLand() { return this.farmLand; }
     public double getOpenness() { return this.openness; }
     public double getTradeVolume() { return this.tradeVolume; }
+
+    /** Anger a group, as an event or a policy might. */
+    public void agitate(Stratum s, double amount) {
+        getGroup(s).changeMilitancy(amount);
+    }
+
+    /** @return What rioting there was last season, or null. */
+    public Riot getRiot() { return this.riot; }
     public double getLevy() {
         return this.levy.values().stream().mapToDouble(Double::doubleValue).sum();
     }
@@ -517,9 +551,57 @@ public class Community {
         trade();
         consume();
         changeMood(strikeFree);
+        riot();
         changeNumbers();
         strain();
         stores.replaceAll((g, v) -> v * (1.0 - SPOILAGE));
+    }
+
+    /**
+     * Groups past breaking point take to the streets.  Fighting kills
+     * some of them and some of those who stand against them, the mob
+     * loots the warehouse, and the server burns buildings.
+     */
+    private void riot() {
+        this.riot = null;
+        final double pop = Math.max(1.0, getPopulation());
+        double intensity = 0.0, best = 0.0;
+        Stratum leaders = null;
+        final Map<Stratum, Double> heat = new EnumMap<>(Stratum.class);
+        for (PopGroup g : groups.values()) {
+            final double h = Math.max(0.0, (g.getMilitancy() - RIOT_THRESHOLD)
+                / (PopGroup.MAX_MOOD - RIOT_THRESHOLD));
+            if (h <= 0 || g.getSize() < 1.0) continue;
+            heat.put(g.getStratum(), h);
+            intensity += h * g.getSize() / pop;
+            if (h * g.getSize() > best) {
+                best = h * g.getSize();
+                leaders = g.getStratum();
+            }
+        }
+        if (intensity < 0.005 || leaders == null) return;
+
+        double rioters = 0.0;
+        for (Map.Entry<Stratum, Double> e : heat.entrySet()) {
+            final PopGroup g = getGroup(e.getKey());
+            rioters += g.remove(g.getSize() * e.getValue() * 0.03);
+            // Blood spent, the anger ebbs a little
+            g.changeMilitancy(-0.4 * e.getValue());
+        }
+        // The defenders: those who keep order, among the citizens
+        final double citizens = Math.max(1.0, getCitizens());
+        double others = 0.0;
+        for (PopGroup g : groups.values()) {
+            if (!g.getStratum().isCitizen()) continue;
+            others += g.remove(pop * intensity * 0.02
+                * g.getSize() / citizens);
+        }
+        final double mourning = 20.0 * others / citizens;
+        groups.values().stream().filter(g -> g.getStratum().isCitizen())
+            .forEach(g -> g.changeMilitancy(mourning));
+        final double looted = 1.0 - 0.15 * intensity;
+        stores.replaceAll((g, v) -> v * looted);
+        this.riot = new Riot(leaders, intensity, rioters, others);
     }
 
     /** People of a stratum who turn up to work. */

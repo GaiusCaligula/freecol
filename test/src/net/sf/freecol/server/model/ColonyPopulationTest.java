@@ -121,6 +121,25 @@ public class ColonyPopulationTest extends FreeColTestCase {
         return null;
     }
 
+    public void testRiotsBurnAndKill() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        Community c = colony.getCommunity();
+        c.agitate(Stratum.THETES, 10);
+        c.agitate(Stratum.FARMERS, 10);
+        int buildings = colony.getBurnableBuildings().size();
+        double people = c.getPopulation();
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        ChangeSet cs = new ChangeSet();
+        ColonyPopulation.csNewSeason(colony, new java.util.Random(7), cs);
+        assertNotNull(c.getRiot());
+        assertTrue(c.getRiot().rioters > 0 && c.getRiot().others > 0);
+        assertTrue(c.getPopulation() < people);
+        assertTrue("Buildings burned",
+                   colony.getBurnableBuildings().size() < buildings
+                   || buildings == 0);
+    }
+
     public void testRaisingAndDisbandingAnArmy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();

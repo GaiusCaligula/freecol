@@ -23,13 +23,16 @@ import static net.sf.freecol.common.model.pop.Stratum.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 import net.sf.freecol.common.model.Building;
 import net.sf.freecol.common.model.Colony;
 import net.sf.freecol.common.model.pop.Army;
 import java.util.Map;
 import java.util.EnumMap;
+import net.sf.freecol.common.model.Goods;
 import net.sf.freecol.common.model.GoodsType;
+import net.sf.freecol.common.model.StringTemplate;
 import net.sf.freecol.common.model.ModelMessage;
 import net.sf.freecol.common.model.ModelMessage.MessageType;
 import net.sf.freecol.common.model.Specification;
@@ -58,7 +61,7 @@ public final class ColonyPopulation {
     }
 
     /** Run one season for a colony, founding its groups if need be. */
-    static void csNewSeason(Colony colony, ChangeSet cs) {
+    static void csNewSeason(Colony colony, Random random, ChangeSet cs) {
         Community community = colony.getCommunity();
         final boolean founding = community == null;
         if (founding) {
@@ -82,6 +85,7 @@ public final class ColonyPopulation {
         community.step((colony.getGame().getTurn().getSeason() == 1)
             ? Community.Season.AUTUMN : Community.Season.SPRING);
         colony.invalidateCache();
+        csRiot(colony, community, random, cs);
         final int after = level(community.getStrikeShare());
         if (after != before) {
             final String key = (after > before)
@@ -95,6 +99,46 @@ public final class ColonyPopulation {
                     .addAmount("%percent%", (int)Math.round(100
                             * community.getStrikeShare())));
         }
+    }
+
+    /** Burn and loot as the mob does, and tell the owner. */
+    private static void csRiot(Colony colony, Community community,
+                               Random random, ChangeSet cs) {
+        final Community.Riot riot = community.getRiot();
+        if (riot == null) return;
+        final ServerPlayer owner = (ServerPlayer)colony.getOwner();
+
+        final double expected = 6.0 * riot.intensity;
+        int burn = (int)expected
+            + ((random.nextDouble() < expected - (int)expected) ? 1 : 0);
+        final List<Building> targets = new ArrayList<>(
+            colony.getBurnableBuildings());
+        int burned = 0;
+        for (; burn > 0 && !targets.isEmpty(); burn--) {
+            final Building b = targets.remove(random.nextInt(targets.size()));
+            cs.addMessage(owner, new ModelMessage(MessageType.WARNING,
+                    "model.colony.riotBuilding", colony)
+                .addName("%colony%", colony.getName())
+                .addNamed("%building%", b.getType()));
+            owner.csDamageBuilding(b, cs);
+            burned++;
+        }
+        for (Goods g : colony.getLootableGoodsList()) {
+            final int lost = (int)(g.getAmount() * 0.15 * riot.intensity);
+            if (lost <= 0) continue;
+            g.setAmount(lost);
+            colony.removeGoods(g);
+        }
+        colony.invalidateCache();
+        cs.addMessage(owner, new ModelMessage(MessageType.WARNING,
+                "model.colony.popRiot", colony)
+            .addName("%colony%", colony.getName())
+            .addStringTemplate("%group%", StringTemplate.template(
+                    "model.stratum." + riot.leaders.name().toLowerCase()))
+            .addAmount("%percent%", (int)Math.round(100 * riot.intensity))
+            .addAmount("%rioters%", (int)Math.round(riot.rioters))
+            .addAmount("%others%", (int)Math.round(riot.others))
+            .addAmount("%buildings%", burned));
     }
 
     /** Set who is away from the colony from the armies it has raised. */

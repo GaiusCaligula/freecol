@@ -39,7 +39,14 @@ and comforts met last season.
    of slaves.
 
 Above militancy 4 a growing share of a group stops working, though they
-still grow some food for themselves. A polis-wide
+still grow some food for themselves.
+
+Above militancy 6 a group riots instead of merely refusing work. Each
+season of rioting kills some rioters and some of those keeping order (the
+citizens grieve for them), loots 15% of the stores in proportion, and burns
+down or damages buildings at random, about six at full intensity: a damaged
+building drops a level, and a basic one is lost. Spilt blood cools the
+rioters a little. The owner gets a message naming the group that leads it. A polis-wide
 view weighs citizens into oligarchs, hoplites and demos, and gives an
 overall war support.
 
