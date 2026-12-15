@@ -538,7 +538,12 @@ public class Community {
         }
         // Keep some hands for cash crops when grain is plentiful.
         final double need = getPopulation() / 100 * FOOD_EATEN;
-        final double cropShare = (getStore(Good.GRAIN) > 2 * need) ? 0.4 : 0.2;
+        // After anyone has gone hungry only grain is sown, or the city
+        // starves a little every spring and never calms down.
+        final boolean hungry = groups.values().stream()
+            .anyMatch(g -> g.getSize() > 0.5 && g.getFoodMet() < 0.95);
+        final double cropShare = hungry ? 0.0
+            : (getStore(Good.GRAIN) > 2 * need) ? 0.4 : 0.2;
         spare += onLand * cropShare;
         onLand *= 1.0 - cropShare;
         // Strikers still tend their own plots: they withhold their

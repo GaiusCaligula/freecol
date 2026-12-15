@@ -29,7 +29,8 @@ and comforts met last season.
 ## Each season
 
 1. Work: grain (autumn is the main harvest), raw goods, then workshops,
-   where artisans make what is shortest. Levied men and strikers do not work.
+   where artisans make what is shortest. Levied men and strikers do not work. After anyone has gone hungry, the land is
+   sown with grain only.
 2. Tax: the state takes its share of that work for the warehouse.
 3. Barter: surplus goods for missing ones, the rest for grain.
 4. Consumption, in order of rank.
@@ -121,9 +122,8 @@ Disbanding the unit sends the men home.
 
 - Food is rarely short, so spring and autumn campaigns come out almost the
   same.
-- Small settlements with little to make can fall into lasting unrest and
-  shrink when trade is left regulated or open, after some 70 seasons. With
-  trade closed they keep growing.
+- Trade still brings lasting unrest to small settlements, and war every
+  autumn starves those last in line for food.
 - No revolt, civil strife or events yet, and no perceived threat or
   splendour.
 

@@ -220,4 +220,21 @@ public class PopulationTest extends TestCase {
         calm.forEach(c::raiseLevy);
         assertTrue("No second call up", c.draft(false).isEmpty());
     }
+
+    public void testSmallTradingCityLasts() {
+        final Community c = new Community(400);
+        c.setResources(2, 0, 3, 2);
+        c.addColonist("unit:1", null);
+        c.addStore(Good.GRAIN, 2);
+        c.setOpenness(0.5);
+        // Two hundred years of two seasons each
+        for (int t = 1; t <= 400; t++) {
+            c.step((t % 2 == 0) ? Community.Season.AUTUMN
+                : Community.Season.SPRING);
+        }
+        assertTrue("Grown, not starved: " + c.getPopulation(),
+                   c.getPopulation() > 300);
+        assertTrue("Restless, not paralysed: " + c.getStrikeShare(),
+                   c.getStrikeShare() < 0.3);
+    }
 }
