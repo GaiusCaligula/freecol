@@ -140,6 +140,20 @@ public class ColonyPopulationTest extends FreeColTestCase {
                    || buildings == 0);
     }
 
+    public void testLevyAtHomeHoldsRiotersAndBleeds() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        Unit army = raise(colony, 300);
+        assertNotNull(army);
+        Community c = colony.getCommunity();
+        c.agitate(Stratum.THETES, 10);
+        ChangeSet cs = new ChangeSet();
+        ColonyPopulation.csNewSeason(colony, new java.util.Random(3), cs);
+        assertNotNull(c.getRiot());
+        assertTrue(c.getRiot().suppressed > 0);
+        assertTrue("Garrison lost men", army.getArmy().getSize() < 300);
+    }
+
     public void testRaisingAndDisbandingAnArmy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();

@@ -46,7 +46,15 @@ season of rioting kills some rioters and some of those keeping order (the
 citizens grieve for them), loots 15% of the stores in proportion, and burns
 down or damages buildings at random, about six at full intensity: a damaged
 building drops a level, and a basic one is lost. Spilt blood cools the
-rioters a little. The owner gets a message naming the group that leads it. A polis-wide
+rioters a little. The owner gets a message naming the group that leads it.
+
+Levied men standing in the city put the riot down: they hold off up to
+three quarters of it, which cuts the burning and looting by that share, and
+more rioters fall. Men of a rioting group hang back and do not count. The
+garrison takes losses, paid from its home city, and the shooting hardens the
+rioters' anger instead of cooling it. Computer players raise a levy at home
+when more than a tenth of the city is on strike, and keep it while any
+sizeable unrest lasts. A polis-wide
 view weighs citizens into oligarchs, hoplites and demos, and gives an
 overall war support.
 

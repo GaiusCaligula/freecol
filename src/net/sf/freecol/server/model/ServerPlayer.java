@@ -3962,7 +3962,7 @@ outer:  for (Effect effect : effects) {
      * @param share The share of its men who fall.
      * @param cs A {@code ChangeSet} to update.
      */
-    private void csArmyLosses(Unit unit, double share, ChangeSet cs) {
+    void csArmyLosses(Unit unit, double share, ChangeSet cs) {
         final Army army = unit.getArmy();
         final ServerPlayer owner = (ServerPlayer)unit.getOwner();
         final java.util.Map<Stratum, Double> dead = army.takeLosses(share);

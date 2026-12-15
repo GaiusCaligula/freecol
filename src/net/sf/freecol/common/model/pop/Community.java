@@ -105,15 +105,24 @@ public class Community {
         public final double rioters;
         /** The dead among everyone else. */
         public final double others;
+        /** The share of the riot the garrison put down, 0 to 1. */
+        public final double suppressed;
+        /** The garrison's dead. */
+        public final double garrisonDead;
 
         Riot(Stratum leaders, double intensity, double rioters,
-             double others) {
+             double others, double suppressed, double garrisonDead) {
             this.leaders = leaders;
             this.intensity = intensity;
             this.rioters = rioters;
             this.others = others;
+            this.suppressed = suppressed;
+            this.garrisonDead = garrisonDead;
         }
     }
+
+    /** Levied men standing in the city, by class, not saved. */
+    private final Map<Stratum, Double> garrison = new EnumMap<>(Stratum.class);
 
     /** The last season's riot, not saved. */
     private Riot riot = null;
@@ -198,6 +207,17 @@ public class Community {
     public double getFarmLand() { return this.farmLand; }
     public double getOpenness() { return this.openness; }
     public double getTradeVolume() { return this.tradeVolume; }
+
+    /** Say what men under arms are in the city to keep order. */
+    public void setGarrison(Map<Stratum, Double> men) {
+        this.garrison.clear();
+        this.garrison.putAll(men);
+    }
+
+    public double getGarrison() {
+        return this.garrison.values().stream()
+            .mapToDouble(Double::doubleValue).sum();
+    }
 
     /** Anger a group, as an event or a policy might. */
     public void agitate(Stratum s, double amount) {
@@ -581,12 +601,25 @@ public class Community {
         }
         if (intensity < 0.005 || leaders == null) return;
 
+        // Men under arms put down the riot, but not against their own
+        // class: those of a rioting group hang back.
+        final double crowd = intensity * pop;
+        double willing = 0.0;
+        for (Map.Entry<Stratum, Double> e : this.garrison.entrySet()) {
+            willing += e.getValue() * (1.0 - heat.getOrDefault(e.getKey(), 0.0));
+        }
+        final double suppressed = Math.min(0.75, willing / (2.0 * crowd));
+        final double garrisonDead = Math.min(getGarrison(),
+            crowd * 0.03 * (1.0 - suppressed) * suppressed / 0.75);
+
         double rioters = 0.0;
         for (Map.Entry<Stratum, Double> e : heat.entrySet()) {
             final PopGroup g = getGroup(e.getKey());
-            rioters += g.remove(g.getSize() * e.getValue() * 0.03);
-            // Blood spent, the anger ebbs a little
-            g.changeMilitancy(-0.4 * e.getValue());
+            rioters += g.remove(g.getSize() * e.getValue()
+                * 0.03 * (1.0 + 2.0 * suppressed));
+            // Blood spent, the anger ebbs a little; blood spilt by the
+            // soldiers hardens it.
+            g.changeMilitancy((-0.4 + 1.2 * suppressed) * e.getValue());
         }
         // The defenders: those who keep order, among the citizens
         final double citizens = Math.max(1.0, getCitizens());
@@ -599,9 +632,10 @@ public class Community {
         final double mourning = 20.0 * others / citizens;
         groups.values().stream().filter(g -> g.getStratum().isCitizen())
             .forEach(g -> g.changeMilitancy(mourning));
-        final double looted = 1.0 - 0.15 * intensity;
+        final double looted = 1.0 - 0.15 * intensity * (1.0 - suppressed);
         stores.replaceAll((g, v) -> v * looted);
-        this.riot = new Riot(leaders, intensity, rioters, others);
+        this.riot = new Riot(leaders, intensity, rioters, others,
+                             suppressed, garrisonDead);
     }
 
     /** People of a stratum who turn up to work. */

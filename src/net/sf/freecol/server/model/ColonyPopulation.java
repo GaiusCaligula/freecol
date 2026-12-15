@@ -80,6 +80,7 @@ public final class ColonyPopulation {
         }
 
         syncLevy(community, colony);
+        community.setGarrison(garrisonOf(colony));
         equip(community, colony);
         final int before = level(community.getStrikeShare());
         community.step((colony.getGame().getTurn().getSeason() == 1)
@@ -108,7 +109,7 @@ public final class ColonyPopulation {
         if (riot == null) return;
         final ServerPlayer owner = (ServerPlayer)colony.getOwner();
 
-        final double expected = 6.0 * riot.intensity;
+        final double expected = 6.0 * riot.intensity * (1.0 - riot.suppressed);
         int burn = (int)expected
             + ((random.nextDouble() < expected - (int)expected) ? 1 : 0);
         final List<Building> targets = new ArrayList<>(
@@ -124,14 +125,26 @@ public final class ColonyPopulation {
             burned++;
         }
         for (Goods g : colony.getLootableGoodsList()) {
-            final int lost = (int)(g.getAmount() * 0.15 * riot.intensity);
+            final int lost = (int)(g.getAmount() * 0.15 * riot.intensity
+                * (1.0 - riot.suppressed));
             if (lost <= 0) continue;
             g.setAmount(lost);
             colony.removeGoods(g);
         }
+        // The garrison's dead, from the armies standing here
+        final double garrison = community.getGarrison() + riot.garrisonDead;
+        if (riot.garrisonDead > 0 && garrison > 0) {
+            for (Unit u : new ArrayList<>(colony.getTile().getUnitList())) {
+                if (u.getArmy() != null && u.getOwner() == owner) {
+                    owner.csArmyLosses(u, riot.garrisonDead / garrison, cs);
+                }
+            }
+        }
         colony.invalidateCache();
         cs.addMessage(owner, new ModelMessage(MessageType.WARNING,
                 "model.colony.popRiot", colony)
+            .addAmount("%held%", (int)Math.round(100 * riot.suppressed))
+            .addAmount("%soldiers%", (int)Math.round(riot.garrisonDead))
             .addName("%colony%", colony.getName())
             .addStringTemplate("%group%", StringTemplate.template(
                     "model.stratum." + riot.leaders.name().toLowerCase()))
@@ -139,6 +152,18 @@ public final class ColonyPopulation {
             .addAmount("%rioters%", (int)Math.round(riot.rioters))
             .addAmount("%others%", (int)Math.round(riot.others))
             .addAmount("%buildings%", burned));
+    }
+
+    /** The men under arms standing in a colony. */
+    private static Map<Stratum, Double> garrisonOf(Colony colony) {
+        final Map<Stratum, Double> men = new EnumMap<>(Stratum.class);
+        for (Unit u : colony.getTile().getUnitList()) {
+            if (u.getArmy() != null && u.getOwner() == colony.getOwner()) {
+                u.getArmy().getMen().forEach((s, n) -> men.merge(s, n,
+                                                                 Double::sum));
+            }
+        }
+        return men;
     }
 
     /** Set who is away from the colony from the armies it has raised. */

@@ -2558,8 +2558,8 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
                 u -> u.getArmy() != null
                     && colony.getId().equals(u.getArmy().getHomeId()));
             if (armies.isEmpty()) {
-                if (!threatened && (!atWar || autumn
-                        || community.getStrikeShare() >= 0.25)) continue;
+                if (!threatened && (!atWar || autumn)
+                    && community.getStrikeShare() < 0.1) continue;
                 final java.util.Map<Stratum, Double> men = community.draft(threatened);
                 if (men.values().stream().mapToDouble(Double::doubleValue)
                     .sum() < Army.MINIMUM) continue;
@@ -2567,7 +2567,8 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
                     lb.add("\n  Army raised at ", colony.getName());
                     changed = true;
                 }
-            } else if (!threatened && (!atWar || autumn)) {
+            } else if (!threatened && (!atWar || autumn)
+                && community.getStrikeShare() < 0.05) {
                 for (Unit u : armies) {
                     // In a war, only armies that are not in the field
                     final Settlement s = (u.getTile() == null) ? null

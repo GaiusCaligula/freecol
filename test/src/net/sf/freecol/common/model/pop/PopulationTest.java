@@ -260,4 +260,38 @@ public class PopulationTest extends TestCase {
         assertNull(c.getRiot());
         assertTrue(c.getStrikeShare() > 0);
     }
+
+    private static Community.Riot riotWith(double garrisonFarmers) {
+        final Community c = colony(0.5);
+        run(c, 2);
+        final java.util.Map<Stratum, Double> men
+            = new java.util.EnumMap<>(Stratum.class);
+        if (garrisonFarmers > 0) men.put(FARMERS, garrisonFarmers);
+        c.setGarrison(men);
+        c.agitate(THETES, 10);
+        run(c, 1);
+        return c.getRiot();
+    }
+
+    public void testGarrisonPutsDownRiots() {
+        final Community.Riot bare = riotWith(0), held = riotWith(300);
+        assertEquals(0.0, bare.suppressed, 1e-9);
+        assertEquals(0.0, bare.garrisonDead, 1e-9);
+        assertTrue(held.suppressed > 0.1);
+        assertTrue(held.garrisonDead > 0);
+        assertTrue("Rioters fall faster", held.rioters > bare.rioters);
+    }
+
+    public void testGarrisonOfRiotersHangsBack() {
+        final Community c = colony(0.5);
+        run(c, 2);
+        final java.util.Map<Stratum, Double> men
+            = new java.util.EnumMap<>(Stratum.class);
+        men.put(THETES, 300.0);
+        c.setGarrison(men);
+        c.agitate(THETES, 10);
+        run(c, 1);
+        assertTrue("Thetes hardly shoot thetes",
+                   c.getRiot().suppressed < 0.3 * riotWith(300).suppressed);
+    }
 }
