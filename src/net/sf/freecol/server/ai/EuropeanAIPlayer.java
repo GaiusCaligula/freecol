@@ -63,6 +63,11 @@ import javax.xml.stream.XMLStreamException;
 import net.sf.freecol.common.FreeColException;
 import net.sf.freecol.common.i18n.Messages;
 import net.sf.freecol.common.io.FreeColXMLReader;
+import net.sf.freecol.common.model.pop.Army;
+import net.sf.freecol.common.model.pop.Community;
+import net.sf.freecol.common.model.pop.Stratum;
+import net.sf.freecol.common.networking.RaiseArmyMessage;
+import net.sf.freecol.common.option.BooleanOption;
 import net.sf.freecol.common.model.Ability;
 import net.sf.freecol.common.model.AbstractUnit;
 import net.sf.freecol.common.model.Building;
@@ -210,6 +215,9 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
     private static Role pioneerRole = null;
     /** The scouting role. */
     private static Role scoutRole = null;
+
+    /** How near an enemy army must be for a colony to call up its own. */
+    private static final int THREAT_RANGE = 4;
 
     // Caches/internals.  Do not serialize.
 
@@ -2328,6 +2336,7 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
         }
         
         determineStances(lb);
+        manageLevies(lb);
 
         if (colonyCount > 0) {
             lb.add("\n  Badly defended:"); // FIXME: prioritize defence
@@ -2429,7 +2438,8 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
                 }
                 militaryUnitBought = true;
             }
-            if (reallyNeedsMoreDragoons() || isLikesAttackingNatives() && needsMoreDragoons()) {
+            if (armsColonists() && (reallyNeedsMoreDragoons()
+                    || isLikesAttackingNatives() && needsMoreDragoons())) {
                 final Unit unitBought = buyDragoon();
                 if (unitBought == null) {
                     return;
@@ -2467,7 +2477,7 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
                 getWishRealizationMission(newUnit, workerWish);
             }
             
-            if (!militaryUnitBought) {
+            if (!militaryUnitBought && armsColonists()) {
                 militaryUnitBought = true;
                 final Unit unitBought = buyDragoon();
                 if (unitBought == null) {
@@ -2476,7 +2486,7 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
             }
         }
         
-        for (int i=0; i<6; i++) {
+        for (int i=0; i<6 && armsColonists(); i++) {
             final Unit unitBought = buyDragoon();
             if (unitBought == null) {
                 return;
@@ -2509,6 +2519,81 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
         serverPlayer.createUnits(List.of(au), getPlayer().getEurope(), getAIRandom());
         
         return true;
+    }
+
+    /**
+     * Do soldiers come from arming colonists?  Not where the people are
+     * groups, and armies are levied from them.
+     */
+    private boolean armsColonists() {
+        final Specification spec = getSpecification();
+        return !(spec.hasOption("model.option.populationGroups",
+                                BooleanOption.class)
+            && spec.getBoolean("model.option.populationGroups"));
+    }
+
+    /**
+     * Call up and send home the armies of our colonies.  War is seasonal:
+     * a colony threatened by an enemy calls up men at once, otherwise a
+     * power at war raises armies in spring and lets those still at home
+     * go back to the harvest in autumn.  Peace ends all service.
+     *
+     * @param lb A {@code LogBuilder} to log to.
+     */
+    public void manageLevies(LogBuilder lb) {
+        if (armsColonists()
+            || getSpecification().getType("model.unit.levyArmy") == null) return;
+
+        final Player player = getPlayer();
+        final boolean atWar = player.isAtWar();
+        final boolean autumn = getGame().getTurn().getSeason() == 1;
+        boolean changed = false;
+        for (AIColony aic : getAIColonies()) {
+            final Colony colony = aic.getColony();
+            final Community community = colony.getCommunity();
+            if (community == null) continue;
+
+            final boolean threatened = isThreatened(colony);
+            final List<Unit> armies = transform(player.getUnitSet(),
+                u -> u.getArmy() != null
+                    && colony.getId().equals(u.getArmy().getHomeId()));
+            if (armies.isEmpty()) {
+                if (!threatened && (!atWar || autumn
+                        || community.getStrikeShare() >= 0.25)) continue;
+                final java.util.Map<Stratum, Double> men = community.draft(threatened);
+                if (men.values().stream().mapToDouble(Double::doubleValue)
+                    .sum() < Army.MINIMUM) continue;
+                if (askServer().raiseArmy(new RaiseArmyMessage(colony, men))) {
+                    lb.add("\n  Army raised at ", colony.getName());
+                    changed = true;
+                }
+            } else if (!threatened && (!atWar || autumn)) {
+                for (Unit u : armies) {
+                    // In a war, only armies that are not in the field
+                    final Settlement s = (u.getTile() == null) ? null
+                        : u.getTile().getSettlement();
+                    if (atWar && (s == null || s.getOwner() != player)) continue;
+                    if (askServer().disbandUnit(u)) {
+                        lb.add("\n  Army sent home to ", colony.getName());
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if (changed) clearAIUnits();
+    }
+
+    /** Is an enemy army close to a colony? */
+    private boolean isThreatened(Colony colony) {
+        final Player player = getPlayer();
+        for (Tile t : colony.getTile().getSurroundingTiles(THREAT_RANGE)) {
+            for (Unit u : t.getUnitList()) {
+                if (!u.isNaval() && u.isOffensiveUnit()
+                    && u.getOwner() != player
+                    && player.atWarWith(u.getOwner())) return true;
+            }
+        }
+        return false;
     }
 
     private boolean needsMoreDragoons() {

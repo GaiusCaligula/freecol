@@ -993,14 +993,14 @@ public class Unit extends GoodsLocation
     }
 
     /**
-     * Where the people of colonies are groups, players raise armies from
-     * them instead of arming colonists.  Computer players do not yet.
+     * Where the people of colonies are groups, European players raise
+     * armies from them instead of arming colonists.
      */
     private boolean isReplacedByLevy(Role role) {
         final String suffix = role.getRoleSuffix();
         return ("soldier".equals(suffix) || "dragoon".equals(suffix))
             && this.owner != null && this.owner.isEuropean()
-            && !this.owner.isAI() && role != getRole()
+            && role != getRole()
             && getSpecification().hasOption("model.option.populationGroups",
                                             BooleanOption.class)
             && getSpecification().getBoolean("model.option.populationGroups");

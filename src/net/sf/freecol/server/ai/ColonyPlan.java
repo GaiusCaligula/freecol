@@ -1099,7 +1099,8 @@ public class ColonyPlan {
      * @return True if the unit was equipped.
      */
     private static boolean fullEquipUnit(Specification spec, Unit unit, Role role, Colony colony) {
-        return colony.equipForRole(unit, role, role.getMaximumCount());
+        return unit.roleIsAvailable(role)
+            && colony.equipForRole(unit, role, role.getMaximumCount());
     }
 
     /**

@@ -204,4 +204,20 @@ public class PopulationTest extends TestCase {
         assertEquals(1.0, polis.getPower().values().stream()
             .mapToDouble(Double::doubleValue).sum(), 1e-9);
     }
+
+    public void testDraftIsCarefulUnlessThreatened() {
+        final Community c = colony(0.5);
+        c.addPeople(SLAVES, 1000);
+        final java.util.Map<Stratum, Double> calm = c.draft(false);
+        final java.util.Map<Stratum, Double> urgent = c.draft(true);
+        assertFalse(calm.containsKey(SLAVES));
+        assertTrue(urgent.containsKey(SLAVES));
+        calm.forEach((s, n) -> {
+                assertTrue(n <= s.getToleratedService()
+                    * c.getGroup(s).getSize());
+                assertTrue(urgent.get(s) > n);
+            });
+        calm.forEach(c::raiseLevy);
+        assertTrue("No second call up", c.draft(false).isEmpty());
+    }
 }

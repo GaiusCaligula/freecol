@@ -67,7 +67,8 @@ draws on it. Improved workshop buildings raise the output of their good.
 
 The "The army" page of the colony screen has a slider for each group that can
 be called up. The chosen men march out together as one Levy unit. It needs at
-least 20 men, and for human players it replaces FreeCol's soldiers and riders.
+least 20 men, and replaces FreeCol's soldiers and riders: colonists can no
+longer be armed, though units that start armed stay so.
 Men under arms do no work, and they stay members of their group at home.
 
 | Group | Attack | Defence | Bears up to | Most that can be taken |
@@ -109,13 +110,20 @@ Disbanding the unit sends the men home.
 - Grain stays with the groups; the warehouse receives no food.
 - Each 100 people counts as one for building requirements.
 - Nothing creates slaves yet.
-- Computer players leave their orders at the defaults and still use soldiers.
+- Computer players leave their orders at the defaults.
+- Computer players levy one army to a settlement, within what each group
+  bears: at once if an enemy is within four tiles (then going further), else in
+  spring while at war, unless a quarter of the city refuses to work. They send
+  men home at peace, and in autumn if they are not in the field.
 - Games saved before armies were added cannot raise them.
 
 ## Known weaknesses
 
 - Food is rarely short, so spring and autumn campaigns come out almost the
   same.
+- Small settlements with little to make can fall into lasting unrest and
+  shrink when trade is left regulated or open, after some 70 seasons. With
+  trade closed they keep growing.
 - No revolt, civil strife or events yet, and no perceived threat or
   splendour.
 
@@ -125,6 +133,5 @@ Disbanding the unit sends the men home.
 2. Settlements hold groups and save them; the model runs each turn (done).
 3. Groups take over production from colonist units (done).
 4. New colony screen (done).
-5. Armies levied from the groups replace soldier units in combat (done for
-   human players).
+5. Armies levied from the groups replace soldier units in combat (done).
 6. Computer players, events and polis-wide politics.

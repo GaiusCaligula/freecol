@@ -2,6 +2,9 @@ package net.sf.freecol.server.model;
 
 import net.sf.freecol.common.networking.RaiseArmyMessage;
 import net.sf.freecol.common.networking.ChangeSet;
+import net.sf.freecol.common.model.Stance;
+import net.sf.freecol.common.util.LogBuilder;
+import net.sf.freecol.server.ai.EuropeanAIPlayer;
 import net.sf.freecol.common.model.Role;
 import net.sf.freecol.common.model.Unit;
 import net.sf.freecol.common.model.Game;
@@ -186,6 +189,53 @@ public class ColonyPopulationTest extends FreeColTestCase {
         Role soldier = colony.getSpecification().getRole("model.role.soldier");
         ((ServerPlayer)colony.getOwner()).setAI(false);
         assertFalse(settler.roleIsAvailable(soldier));
+    }
+
+    private static Unit armyOf(Colony colony) {
+        for (Unit u : colony.getOwner().getUnitSet()) {
+            if (u.getArmy() != null && !u.isDisposed()) return u;
+        }
+        return null;
+    }
+
+    private static void setWar(Player a, Player b, Stance stance) {
+        a.setStance(b, stance);
+        b.setStance(a, stance);
+    }
+
+    public void testComputerPlayersLevyInSeason() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        Game game = colony.getGame();
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        player.setAI(true);
+        EuropeanAIPlayer ai = (EuropeanAIPlayer)ServerTestHelper.getServer()
+            .getAIMain().getAIPlayer(player);
+        Player enemy = null;
+        for (Player p : game.getLiveEuropeanPlayerList()) {
+            if (p != player) enemy = p;
+        }
+        if (game.getTurn().getSeason() == 1) ServerTestHelper.newTurn();
+        game.setCurrentPlayer(player);
+
+        ai.manageLevies(new LogBuilder(0));
+        assertNull("No army in peacetime", armyOf(colony));
+
+        setWar(player, enemy, Stance.WAR);
+        ai.manageLevies(new LogBuilder(0));
+        Unit army = armyOf(colony);
+        assertNotNull("Spring muster", army);
+        Community c = colony.getCommunity();
+        for (Stratum s : Stratum.values()) {
+            assertTrue(c.getServiceShare(s) <= s.getToleratedService());
+        }
+        ai.manageLevies(new LogBuilder(0));
+        assertSame("One army to a colony", army, armyOf(colony));
+
+        setWar(player, enemy, Stance.PEACE);
+        ai.manageLevies(new LogBuilder(0));
+        assertNull("Peace ends service", armyOf(colony));
+        assertEquals(0.0, c.getLevy(), 1e-6);
     }
 
     public void testStandardRulesAreUnaffected() {

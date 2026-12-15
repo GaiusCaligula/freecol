@@ -13,7 +13,12 @@
     <!-- Citizens and others called up from a colony.  The strength
          given here is what an army has before its men are counted. -->
     <unit-type id="model.unit.levyArmy" extends="wagon" offence="1"
-               defence="2" movement="3" score-value="0" space-taken="2"/>
+               defence="2" movement="3" score-value="0" space-taken="2">
+      <!-- What the soldiers of the standard rules have -->
+      <ability id="model.ability.armed" value="true"/>
+      <ability id="model.ability.captureUnits" value="true"/>
+      <ability id="model.ability.demandTribute" value="true"/>
+    </unit-type>
   </unit-types>
 
   <indian-nation-types>

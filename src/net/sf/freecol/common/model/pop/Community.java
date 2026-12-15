@@ -369,6 +369,27 @@ public class Community {
     }
 
     /**
+     * The men a careful government would call up now: as many of each
+     * class as it bears, or when the enemy is near, half way to all it
+     * could give.  Slaves are only armed in that emergency.
+     *
+     * @param urgent True if the settlement is threatened.
+     * @return The number to raise from each class.
+     */
+    public Map<Stratum, Double> draft(boolean urgent) {
+        final Map<Stratum, Double> men = new EnumMap<>(Stratum.class);
+        for (Stratum s : Stratum.values()) {
+            if (s == SLAVES && !urgent) continue;
+            double share = s.getToleratedService();
+            if (urgent) share += (s.getMaximumService() - share) / 2;
+            final double n = Math.floor(Math.min(getAvailableMen(s),
+                    share * getGroup(s).getSize() - getLevy(s)));
+            if (n >= 1) men.put(s, n);
+        }
+        return men;
+    }
+
+    /**
      * Call up farmers and aristocrats in proportion to their numbers.
      *
      * @return The number raised.
