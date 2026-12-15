@@ -51,10 +51,8 @@ import net.sf.freecol.common.model.pop.Community;
 import net.sf.freecol.common.model.pop.PopGroup;
 import net.sf.freecol.common.model.pop.Polis;
 import net.sf.freecol.common.model.pop.Stratum;
-import net.sf.freecol.common.model.pop.Tech;
 import net.sf.freecol.common.networking.RaiseArmyMessage;
 import net.sf.freecol.common.networking.SetColonyPolicyMessage;
-import net.sf.freecol.common.networking.SetResearchMessage;
 
 
 /**
@@ -77,7 +75,7 @@ final class SocietyPanel extends JPanel {
     private final boolean editable;
     /** Refreshes the whole colony screen after an army marches out. */
     private final Runnable whenRaised;
-    private enum Page { CITY, ARMY, RESEARCH }
+    private enum Page { CITY, ARMY }
 
     /** Which page is shown. */
     private Page page = Page.CITY;
@@ -109,8 +107,6 @@ final class SocietyPanel extends JPanel {
         }
         if (canRaise && this.page == Page.ARMY) {
             add(army(community));
-        } else if (community != null && this.page == Page.RESEARCH) {
-            add(research(community));
         } else {
             if (community == null) {
                 add(label(StringTemplate.key("colonyPanel.population.none")));
@@ -143,79 +139,10 @@ final class SocietyPanel extends JPanel {
                 });
             panel.add(button);
         }
+        final JButton tree = Utility.localizedButton("colonyPanel.research");
+        tree.addActionListener(ae -> freeColClient.getGUI().showReportTechPanel());
+        panel.add(tree);
         return panel;
-    }
-
-    /** What has been learned, what is being studied and what may be. */
-    private JPanel research(Community community) {
-        final net.sf.freecol.common.model.Player player = colony.getOwner();
-        final JPanel page = new JPanel(new MigLayout("wrap 3, ins 0, gapx 10, gapy 1",
-                "[170!][40!, right][grow]"));
-        page.setOpaque(false);
-        final Tech now = player.getResearching();
-        page.add((now == null)
-            ? label(StringTemplate.key("colonyPanel.research.none"))
-            : label(StringTemplate.template("colonyPanel.research.current")
-                .addStringTemplate("%tech%",
-                    StringTemplate.key(now.getNameKey()))
-                .addName("%points%", whole(player.getResearch()))
-                .addName("%cost%", whole(now.getCost()))), "span 3");
-        page.add(label(StringTemplate.template("colonyPanel.research.here")
-                .addName("%points%", tenth(community.getResearch()))), "span 3");
-        if (community.getResearch() <= 0) {
-            page.add(label(StringTemplate.key("colonyPanel.research.noAcademy")),
-                     "span 3");
-        }
-        for (Tech.Branch branch : Tech.Branch.values()) {
-            page.add(heading(StringTemplate.key(
-                        "colonyPanel.research.branch." + branch.name())),
-                     "span 3, gaptop 8");
-            for (Tech t : Tech.values()) {
-                if (t.getBranch() != branch) continue;
-                final boolean known = player.getTechs().contains(t);
-                final boolean open = t.isAvailable(player.getTechs());
-                final JLabel name = label(StringTemplate.key(t.getNameKey()));
-                if (known) name.setFont(name.getFont().deriveFont(Font.BOLD));
-                page.add(name);
-                page.add(new JLabel(whole(t.getCost())));
-                final JComponent state;
-                if (known) {
-                    state = label(StringTemplate.key("colonyPanel.research.known"));
-                } else if (open) {
-                    final JButton study = Utility.localizedButton(
-                        (t == now) ? "colonyPanel.research.studying"
-                        : "colonyPanel.research.study");
-                    study.setEnabled(editable && t != now);
-                    study.addActionListener(ae -> {
-                            freeColClient.getInGameController().setResearch(
-                                new SetResearchMessage(t));
-                            SwingUtilities.invokeLater(this::update);
-                            whenRaised.run();
-                        });
-                    state = study;
-                } else {
-                    final StringBuilder needs = new StringBuilder();
-                    for (Tech n : t.getNeeds()) {
-                        if (player.getTechs().contains(n)) continue;
-                        if (needs.length() > 0) needs.append(", ");
-                        needs.append(Messages.message(n.getNameKey()));
-                    }
-                    state = new JLabel(Messages.message(StringTemplate
-                            .template("colonyPanel.research.needs")
-                            .addName("%techs%", needs.toString())));
-                    state.setForeground(Color.GRAY);
-                }
-                page.add(state);
-                final JLabel effect = new JLabel(Messages.message(StringTemplate
-                        .template("model.tech.effect." + t.getEffect().name())
-                        .addName("%amount%", t.getEffect() == Tech.Effect.RIOT_LINE
-                            ? tenth(t.getAmount())
-                            : whole(100 * t.getAmount()))));
-                effect.setFont(effect.getFont().deriveFont(Font.ITALIC));
-                page.add(effect, "span 3, gapleft 12, gapbottom 4");
-            }
-        }
-        return page;
     }
 
     private JPanel groupTable(Community community) {

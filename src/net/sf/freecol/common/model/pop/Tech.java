@@ -54,6 +54,13 @@ public enum Tech {
     EQUAL_LAW(Branch.LAW, 200, Effect.CALM, 0.30,
               COUNCIL_OF_ELDERS, GRANT_OF_CITIZENSHIP);
 
+    /** @return How many steps of learning lie before this tech. */
+    public int getTier() {
+        int tier = 0;
+        for (Tech n : this.needs) tier = Math.max(tier, n.getTier() + 1);
+        return tier;
+    }
+
     /** The four branches of learning. */
     public enum Branch { CRAFTS, TRADE, WAR, LAW }
 

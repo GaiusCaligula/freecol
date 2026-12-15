@@ -67,6 +67,7 @@ import net.sf.freecol.client.gui.action.RenameAction;
 import net.sf.freecol.client.gui.action.ReportCargoAction;
 import net.sf.freecol.client.gui.action.ReportColonyAction;
 import net.sf.freecol.client.gui.action.ReportContinentalCongressAction;
+import net.sf.freecol.client.gui.action.ReportTechAction;
 import net.sf.freecol.client.gui.action.ReportEducationAction;
 import net.sf.freecol.client.gui.action.ReportExplorationAction;
 import net.sf.freecol.client.gui.action.ReportForeignAction;
@@ -286,6 +287,7 @@ public class InGameMenuBar extends FreeColMenuBar {
         menu.add(getMenuItem(ReportForeignAction.id));
         menu.add(getMenuItem(ReportIndianAction.id));
         menu.add(getMenuItem(ReportContinentalCongressAction.id));
+        menu.add(getMenuItem(ReportTechAction.id));
         menu.add(getMenuItem(ReportMilitaryAction.id));
         menu.add(getMenuItem(ReportNavalAction.id));
         menu.add(getMenuItem(ReportTradeAction.id));

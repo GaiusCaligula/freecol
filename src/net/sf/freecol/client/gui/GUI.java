@@ -2351,6 +2351,7 @@ public class GUI extends FreeColClientHolder {
      * @return The panel shown.
      */
     public FreeColPanel showReportContinentalCongressPanel() { return null; }
+    public FreeColPanel showReportTechPanel() { return null; }
 
     /**
      * Show the Education Report.

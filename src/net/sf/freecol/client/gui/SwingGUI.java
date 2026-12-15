@@ -2558,6 +2558,14 @@ public class SwingGUI extends GUI {
      * {@inheritDoc}
      */
     @Override
+    public FreeColPanel showReportTechPanel() {
+        return this.widgets.showReportTechPanel();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public FreeColPanel showReportContinentalCongressPanel() {
         return this.widgets.showReportContinentalCongressPanel();
     }

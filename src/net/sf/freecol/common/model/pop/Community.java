@@ -222,6 +222,19 @@ public class Community {
         this.techs.addAll(known);
     }
 
+    /** @return The level of the best school in a colony, 0 for none. */
+    public static int academyLevel(net.sf.freecol.common.model.Colony colony) {
+        int level = 0;
+        for (net.sf.freecol.common.model.Building b : colony.getBuildings()) {
+            final String id = b.getType().getId();
+            level = Math.max(level,
+                "model.building.university".equals(id) ? 3
+                : "model.building.college".equals(id) ? 2
+                : "model.building.schoolhouse".equals(id) ? 1 : 0);
+        }
+        return level;
+    }
+
     public void setAcademy(int level) {
         this.academy = Math.max(0, Math.min(RESEARCH.length - 1, level));
     }

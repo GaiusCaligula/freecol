@@ -107,6 +107,7 @@ import net.sf.freecol.client.gui.panel.report.ReportCargoPanel;
 import net.sf.freecol.client.gui.panel.report.ReportClassicColonyPanel;
 import net.sf.freecol.client.gui.panel.report.ReportCompactColonyPanel;
 import net.sf.freecol.client.gui.panel.report.ReportContinentalCongressPanel;
+import net.sf.freecol.client.gui.panel.report.ReportTechPanel;
 import net.sf.freecol.client.gui.panel.report.ReportEducationPanel;
 import net.sf.freecol.client.gui.panel.report.ReportExplorationPanel;
 import net.sf.freecol.client.gui.panel.report.ReportForeignAffairPanel;
@@ -1372,6 +1373,15 @@ public final class Widgets {
                                              true);
             }
         }
+        return panel;
+    }
+
+    public FreeColPanel showReportTechPanel() {
+        ReportTechPanel panel
+            = this.canvas.getExistingFreeColPanel(ReportTechPanel.class);
+        if (panel != null) this.canvas.remove(panel);
+        panel = new ReportTechPanel(this.freeColClient);
+        this.canvas.showFreeColPanel(panel, PopupPosition.CENTERED, true);
         return panel;
     }
 

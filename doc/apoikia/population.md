@@ -163,7 +163,7 @@ city.
 
 Schools make research points. The school chain (Workshop school, Gymnasium, Academy; the Academy is the renamed university) gives level 1, 2 or 3 and makes 2, 4 or 8 points a season, multiplied by the square root of the educated people (aristocrats, artisans and half the metics) per 500, and cut by the share of the city on strike. Every city's points go into the polis's pool.
 
-One tech is studied at a time. Pick it on the Research page of the colony screen; points wait until you do. A tech is learned when the pool reaches its cost, and the cost is subtracted. Computer players pick the cheapest available tech themselves.
+Every academy you own adds to the one research pool of the polis. One tech is studied at a time. Open the tree from Report → Technology tree (or the Technology tree button on the colony screen): techs sit in columns by depth, a line runs from each tech to what it opens, and clicking an available tech studies it. The tree also lists what each academy makes. Points wait until you pick. A tech is learned when the pool reaches its cost, and the cost is subtracted. Computer players pick the cheapest available tech themselves.
 
 | Branch | Techs (cost) and effects |
 |---|---|

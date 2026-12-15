@@ -107,15 +107,7 @@ public final class ColonyPopulation {
 
     /** @return The level of the best school in a colony, 0 for none. */
     static int academyLevel(Colony colony) {
-        int level = 0;
-        for (Building b : colony.getBuildings()) {
-            final String id = b.getType().getId();
-            level = Math.max(level,
-                "model.building.university".equals(id) ? 3
-                : "model.building.college".equals(id) ? 2
-                : "model.building.schoolhouse".equals(id) ? 1 : 0);
-        }
-        return level;
+        return Community.academyLevel(colony);
     }
 
     /** Add what the academies made to the owner's learning. */
