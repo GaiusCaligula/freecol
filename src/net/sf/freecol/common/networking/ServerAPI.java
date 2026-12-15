@@ -254,6 +254,10 @@ public abstract class ServerAPI {
         return ask(new AssignTeacherMessage(student, teacher));
     }
 
+    public boolean setResearch(SetResearchMessage message) {
+        return ask(message);
+    }
+
     public boolean setColonyPolicy(SetColonyPolicyMessage message) {
         return ask(message);
     }

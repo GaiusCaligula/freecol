@@ -294,4 +294,58 @@ public class PopulationTest extends TestCase {
         assertTrue("Thetes hardly shoot thetes",
                    c.getRiot().suppressed < 0.3 * riotWith(300).suppressed);
     }
+
+    public void testTechNeedsItsPrerequisites() {
+        final java.util.Set<Tech> known = java.util.EnumSet.noneOf(Tech.class);
+        assertTrue(Tech.IRON_PLOUGH.isAvailable(known));
+        assertFalse(Tech.TERRACING.isAvailable(known));
+        known.add(Tech.IRON_PLOUGH);
+        assertTrue(Tech.TERRACING.isAvailable(known));
+        assertFalse("Already known", Tech.IRON_PLOUGH.isAvailable(known));
+        assertFalse(Tech.EQUAL_LAW.isAvailable(known));
+        assertEquals(known, Tech.parse(Tech.format(known)));
+        for (Tech t : Tech.values()) {
+            for (Tech n : t.getNeeds()) {
+                assertTrue("Needs come first", n.ordinal() < t.ordinal());
+            }
+        }
+    }
+
+    public void testSchoolsMakeResearch() {
+        final Community c = colony(0.5);
+        run(c, 2);
+        assertEquals(0.0, c.getResearch(), 1e-9);
+        c.setAcademy(1);
+        final double small = c.getResearch();
+        c.setAcademy(3);
+        assertTrue(small > 0 && c.getResearch() > 3 * small);
+        c.agitate(THETES, 10);
+        c.agitate(FARMERS, 10);
+        run(c, 1);
+        assertTrue("Unrest slows learning", c.getResearch() < 0.9 * 4 * small);
+    }
+
+    private static double grainAfter(java.util.Set<Tech> known) {
+        final Community c = colony(0);
+        c.setTechs(known);
+        run(c, 4);
+        return c.getStore(Good.GRAIN);
+    }
+
+    public void testTechsChangeTheCity() {
+        final java.util.Set<Tech> none = java.util.EnumSet.noneOf(Tech.class);
+        assertTrue(grainAfter(java.util.EnumSet.of(Tech.IRON_PLOUGH))
+                   > grainAfter(none));
+        final Community plain = colony(0.5), taught = colony(0.5);
+        taught.setTechs(java.util.EnumSet.of(Tech.CITIZEN_MILITIA));
+        assertEquals(plain.getTolerated(FARMERS) + 0.05,
+                     taught.getTolerated(FARMERS), 1e-9);
+        plain.agitate(THETES, 5.8);
+        taught.setTechs(java.util.EnumSet.of(Tech.WRITTEN_LAWS,
+                                            Tech.COUNCIL_OF_ELDERS));
+        taught.agitate(THETES, 5.8);
+        run(plain, 1);
+        run(taught, 1);
+        assertNull("The council keeps the peace", taught.getRiot());
+    }
 }

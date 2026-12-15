@@ -127,6 +127,7 @@ import net.sf.freecol.common.networking.LootCargoMessage;
 import net.sf.freecol.common.networking.MonarchActionMessage;
 import net.sf.freecol.common.networking.SetDeadMessage;
 import net.sf.freecol.common.model.pop.Army;
+import net.sf.freecol.common.model.pop.Tech;
 import net.sf.freecol.common.model.pop.Stratum;
 import net.sf.freecol.common.option.GameOptions;
 import net.sf.freecol.common.option.IntegerOption;
@@ -3962,6 +3963,39 @@ outer:  for (Effect effect : effects) {
      * @param share The share of its men who fall.
      * @param cs A {@code ChangeSet} to update.
      */
+    /**
+     * Finish the tech being researched if the points are there, and
+     * for computer players choose the next one.
+     *
+     * @param cs A {@code ChangeSet} to update.
+     */
+    public void csStudy(ChangeSet cs) {
+        if (getResearching() == null && isAI()) setResearching(nextTech());
+        final Tech tech = getResearching();
+        if (tech != null && getResearch() >= tech.getCost()) {
+            addTech(tech);
+            setResearch(getResearch() - tech.getCost());
+            setResearching(null);
+            cs.addMessage(this, new ModelMessage(
+                    ModelMessage.MessageType.DEFAULT,
+                    "model.player.techLearned", this)
+                .addStringTemplate("%tech%",
+                    StringTemplate.template(tech.getNameKey())));
+            if (isAI()) setResearching(nextTech());
+        }
+        cs.add(See.only(this), this);
+    }
+
+    /** @return The cheapest tech open to this player, or null. */
+    private Tech nextTech() {
+        Tech best = null;
+        for (Tech t : Tech.values()) {
+            if (t.isAvailable(getTechs())
+                && (best == null || t.getCost() < best.getCost())) best = t;
+        }
+        return best;
+    }
+
     void csArmyLosses(Unit unit, double share, ChangeSet cs) {
         final Army army = unit.getArmy();
         final ServerPlayer owner = (ServerPlayer)unit.getOwner();

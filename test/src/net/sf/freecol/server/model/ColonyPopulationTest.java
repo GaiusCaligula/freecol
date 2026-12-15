@@ -154,6 +154,39 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertTrue("Garrison lost men", army.getArmy().getSize() < 300);
     }
 
+    public void testAcademiesResearchAndComputerPlayersLearn() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        assertEquals(0, ColonyPopulation.academyLevel(colony));
+        player.setAI(true);
+        player.setResearch(1000);
+        ChangeSet cs = new ChangeSet();
+        player.csStudy(cs);
+        assertEquals("Chose and learned one", 1, player.getTechs().size());
+        assertNotNull("Chose the next", player.getResearching());
+        Player copy = player.copy(player.getGame(), Player.class);
+        assertEquals(player.getTechs(), copy.getTechs());
+        assertEquals(player.getResearching(), copy.getResearching());
+        assertEquals(player.getResearch(), copy.getResearch(), 1e-9);
+    }
+
+    public void testChoosingWhatToStudy() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        player.setAI(false);
+        new net.sf.freecol.common.networking.SetResearchMessage(
+            net.sf.freecol.common.model.pop.Tech.TERRACING)
+            .serverHandler(ServerTestHelper.getServer(), player);
+        assertNull("Locked", player.getResearching());
+        new net.sf.freecol.common.networking.SetResearchMessage(
+            net.sf.freecol.common.model.pop.Tech.IRON_PLOUGH)
+            .serverHandler(ServerTestHelper.getServer(), player);
+        assertEquals(net.sf.freecol.common.model.pop.Tech.IRON_PLOUGH,
+                     player.getResearching());
+    }
+
     public void testRaisingAndDisbandingAnArmy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();

@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import net.sf.freecol.common.model.pop.Tech;
 import net.sf.freecol.common.model.Modifier.ModifierType;
 import net.sf.freecol.common.util.LogBuilder;
 
@@ -245,7 +246,9 @@ public class SimpleCombatModel extends CombatModel {
             result.add(new Modifier(Modifier.OFFENCE,
                                     attackerUnit.getType().getBaseOffence()
                                     + ((attackerUnit.getArmy() == null) ? 0
-                                        : (float)attackerUnit.getArmy().getOffence()),
+                                        : (float)(attackerUnit.getArmy().getOffence()
+                                            * (1.0 + attackerUnit.getOwner()
+                                                .techBonus(Tech.Effect.ATTACK)))),
                                     ModifierType.ADDITIVE,
                                     Specification.BASE_OFFENCE_SOURCE,
                                     Modifier.BASE_COMBAT_INDEX));
@@ -441,7 +444,9 @@ public class SimpleCombatModel extends CombatModel {
             result.add(new Modifier(Modifier.DEFENCE,
                                     defenderUnit.getType().getBaseDefence()
                     + ((defenderUnit.getArmy() == null) ? 0
-                        : (float)defenderUnit.getArmy().getDefence()),
+                        : (float)(defenderUnit.getArmy().getDefence()
+                            * (1.0 + defenderUnit.getOwner()
+                                .techBonus(Tech.Effect.DEFENCE)))),
                                     ModifierType.ADDITIVE,
                                     Specification.BASE_DEFENCE_SOURCE,
                                     Modifier.BASE_COMBAT_INDEX));

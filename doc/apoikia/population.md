@@ -158,3 +158,18 @@ brings newcomers. Births slow as a settlement outgrows its land and stop at
 1.3 people for each place on it, which is about 2,500 to 9,000 people for
 most sites. Newcomers keep arriving, which is what unsettles a full trading
 city.
+
+## Research and techs
+
+Schools make research points. The school chain (Workshop school, Gymnasium, Academy; the Academy is the renamed university) gives level 1, 2 or 3 and makes 2, 4 or 8 points a season, multiplied by the square root of the educated people (aristocrats, artisans and half the metics) per 500, and cut by the share of the city on strike. Every city's points go into the polis's pool.
+
+One tech is studied at a time. Pick it on the Research page of the colony screen; points wait until you do. A tech is learned when the pool reaches its cost, and the cost is subtracted. Computer players pick the cheapest available tech themselves.
+
+| Branch | Techs (cost) and effects |
+|---|---|
+| Crafts and farming | Iron plough (30) +15% grain; Orchard grafting (40) +20% olives, grapes, wool, clay; Terracing (60) +20% room; Fast wheel and kiln (70) +30% workshops; Crop rotation (140) +20% grain |
+| Seafaring and trade | Pilots' lore (30) +15% trade; Harbour works (70) +30% newcomers; Standard weights (90) +25% to the warehouse; Emporion (140) +30% trade |
+| Warfare | Phalanx drill (40) +15% defence; Bronze panoply (60) +15% attack; Citizen militia (100) +5% tolerated levy; Siegecraft (160) +20% attack |
+| Politics and law | Written laws (40) +20% calm; Council of elders (80) riot line +1; Grant of citizenship (100) −30% friction with strangers; Equal law (200) +30% calm |
+
+Costs and amounts are first guesses and live in `Tech.java`.

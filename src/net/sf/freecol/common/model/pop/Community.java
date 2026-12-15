@@ -24,6 +24,7 @@ import static net.sf.freecol.common.model.pop.Stratum.*;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -121,6 +122,14 @@ public class Community {
         }
     }
 
+    /** What the owner has learned, set by the server before each season. */
+    private Set<Tech> techs = EnumSet.noneOf(Tech.class);
+    /** The level of the best academy, not saved. */
+    private int academy = 0;
+
+    /** Research points that each level of academy makes in a season. */
+    private static final double[] RESEARCH = { 0.0, 2.0, 4.0, 8.0 };
+
     /** Levied men standing in the city, by class, not saved. */
     private final Map<Stratum, Double> garrison = new EnumMap<>(Stratum.class);
 
@@ -207,6 +216,38 @@ public class Community {
     public double getFarmLand() { return this.farmLand; }
     public double getOpenness() { return this.openness; }
     public double getTradeVolume() { return this.tradeVolume; }
+
+    public void setTechs(Collection<Tech> known) {
+        this.techs = EnumSet.noneOf(Tech.class);
+        this.techs.addAll(known);
+    }
+
+    public void setAcademy(int level) {
+        this.academy = Math.max(0, Math.min(RESEARCH.length - 1, level));
+    }
+
+    /** @return What a tech adds to something, in this city. */
+    private double tech(Tech.Effect effect) {
+        return Tech.bonus(this.techs, effect);
+    }
+
+    /** @return The share of a class that will serve without resentment. */
+    public double getTolerated(Stratum s) {
+        return s.getToleratedService() + tech(Tech.Effect.TOLERANCE);
+    }
+
+    /**
+     * The learning made this season: the academy's work, helped by the
+     * educated and hindered by unrest.
+     *
+     * @return The research points.
+     */
+    public double getResearch() {
+        final double lettered = getGroup(ARISTOCRATS).getSize()
+            + getGroup(ARTISANS).getSize() + 0.5 * getGroup(METICS).getSize();
+        return RESEARCH[this.academy] * Math.sqrt(lettered / 500.0)
+            * (1.0 - getStrikeShare());
+    }
 
     /** Say what men under arms are in the city to keep order. */
     public void setGarrison(Map<Stratum, Double> men) {
@@ -440,7 +481,7 @@ public class Community {
         final Map<Stratum, Double> men = new EnumMap<>(Stratum.class);
         for (Stratum s : Stratum.values()) {
             if (s == SLAVES && !urgent) continue;
-            double share = s.getToleratedService();
+            double share = getTolerated(s);
             if (urgent) share += (s.getMaximumService() - share) / 2;
             final double n = Math.floor(Math.min(getAvailableMen(s),
                     share * getGroup(s).getSize() - getLevy(s)));
@@ -520,7 +561,7 @@ public class Community {
             }
         }
         for (Stratum s : Stratum.values()) {
-            final double excess = getServiceShare(s) - s.getToleratedService();
+            final double excess = getServiceShare(s) - getTolerated(s);
             if (excess <= 1e-9) continue;
             final PopGroup g = getGroup(s);
             g.changeMilitancy(4.0 * excess);
@@ -588,9 +629,10 @@ public class Community {
         double intensity = 0.0, best = 0.0;
         Stratum leaders = null;
         final Map<Stratum, Double> heat = new EnumMap<>(Stratum.class);
+        final double line = RIOT_THRESHOLD + tech(Tech.Effect.RIOT_LINE);
         for (PopGroup g : groups.values()) {
-            final double h = Math.max(0.0, (g.getMilitancy() - RIOT_THRESHOLD)
-                / (PopGroup.MAX_MOOD - RIOT_THRESHOLD));
+            final double h = Math.max(0.0, (g.getMilitancy() - line)
+                / (PopGroup.MAX_MOOD - line));
             if (h <= 0 || g.getSize() < 1.0) continue;
             heat.put(g.getStratum(), h);
             intensity += h * g.getSize() / pop;
@@ -670,14 +712,14 @@ public class Community {
             : (getStore(Good.GRAIN) > 2 * need) ? 0.4 : 0.2;
         spare += onLand * cropShare * (1.0 - getStrikeShare());
         onLand *= 1.0 - cropShare;
-        addStore(Good.GRAIN, onLand / 100
+        addStore(Good.GRAIN, onLand / 100 * (1.0 + tech(Tech.Effect.GRAIN_YIELD))
             * ((season == Season.AUTUMN) ? AUTUMN_YIELD : SPRING_YIELD));
 
         final Good[] raws = { Good.GRAPES, Good.OLIVES, Good.WOOL, Good.CLAY };
         this.season.clear();
         for (Good raw : raws) {
             final double grown = spare * this.resources.get(raw) / 100
-                * RAW_YIELD;
+                * RAW_YIELD * (1.0 + tech(Tech.Effect.RAW_YIELD));
             addStore(raw, grown);
             this.season.put(raw, grown);
         }
@@ -688,7 +730,7 @@ public class Community {
     /** Artisans choose for themselves what is worth making. */
     private void craft(Good[] raws) {
         double capacity = (workers(ARTISANS) + workers(METICS)) / 100
-            * CRAFT_YIELD;
+            * CRAFT_YIELD * (1.0 + tech(Tech.Effect.WORKSHOP));
         // Effort goes where goods are scarce; a second round uses up
         // the time of those who ran out of materials.
         for (int round = 0; round < 2 && capacity > 1e-9; round++) {
@@ -726,7 +768,8 @@ public class Community {
             final double taken = Math.min(getStore(e.getKey()),
                                           e.getValue() * share);
             addStore(e.getKey(), -taken);
-            deliver(e.getKey().getGoodsId(), taken * WAREHOUSE_SCALE);
+            deliver(e.getKey().getGoodsId(), taken * WAREHOUSE_SCALE
+                    * (1.0 + tech(Tech.Effect.WAREHOUSE)));
         }
         deliver("model.goods.hammers",
                 0.1 * PER_HEAD * (workers(THETES) + workers(ARTISANS)));
@@ -757,6 +800,7 @@ public class Community {
             addStore(g, -out);
             credit += out;
         }
+        credit *= 1.0 + tech(Tech.Effect.TRADE);
         this.tradeVolume = credit;
         double lacking = 0.0;
         for (Good g : finished) lacking += Math.max(0, demand(g) - getStore(g));
@@ -803,13 +847,14 @@ public class Community {
         final double crowding = landlessShare();
         // Friction grows with the share of people who are newcomers.
         final double strangers = getGroup(METICS).getSize()
-            / Math.max(1.0, getPopulation());
+            / Math.max(1.0, getPopulation())
+            * (1.0 - tech(Tech.Effect.STRANGERS));
         for (PopGroup g : groups.values()) {
             if (g.getSize() <= 0) continue;
             // Hunger hurts most; comforts soothe or gall; anger cools.
             double d = 3.0 * (1.0 - g.getFoodMet())
                 + 0.5 * (0.5 - g.getComfortMet())
-                - 0.1 * g.getMilitancy() / 2.0;
+                - 0.1 * g.getMilitancy() / 2.0 * (1.0 + tech(Tech.Effect.CALM));
             switch (g.getStratum()) {
             case THETES:
                 // Newcomers compete for work and land is short.
@@ -854,9 +899,10 @@ public class Community {
     private void changeNumbers() {
         // Births and hunger.  Families stay small and newcomers sail on as
         // the land fills up.
+        final double room = CROWDED + tech(Tech.Effect.ROOM);
         final double space = Math.max(0.0, Math.min(1.0,
-                (CROWDED * this.farmLand - getPopulation())
-                / ((CROWDED - 1.0) * this.farmLand)));
+                (room * this.farmLand - getPopulation())
+                / ((room - 1.0) * this.farmLand)));
         for (PopGroup g : groups.values()) {
             if (g.getFoodMet() >= 0.95) {
                 if (g.getStratum() != SLAVES) {
@@ -889,12 +935,13 @@ public class Community {
             move(FARMERS, ARISTOCRATS, 0.002);
         }
         // Trade draws newcomers, who unsettle the poor
-        final double welcome = (this.focus == METICS) ? 1.5 : 1.0;
+        final double welcome = ((this.focus == METICS) ? 1.5 : 1.0)
+            * (1.0 + tech(Tech.Effect.MIGRATION));
         final double newcomers = Math.min(this.tradeVolume * welcome,
                                           getPopulation() * 0.01 * welcome);
         // Nobody comes to a city that is pressing its foreigners to fight
         if (newcomers > 0
-            && getServiceShare(METICS) <= METICS.getToleratedService()) {
+            && getServiceShare(METICS) <= getTolerated(METICS)) {
             getGroup(METICS).add(newcomers, 1.0, 2.0);
             getGroup(THETES).changeMilitancy(40.0 * newcomers
                 / Math.max(1.0, getPopulation()));

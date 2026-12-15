@@ -81,12 +81,15 @@ public final class ColonyPopulation {
 
         syncLevy(community, colony);
         community.setGarrison(garrisonOf(colony));
+        community.setTechs(colony.getOwner().getTechs());
+        community.setAcademy(academyLevel(colony));
         equip(community, colony);
         final int before = level(community.getStrikeShare());
         community.step((colony.getGame().getTurn().getSeason() == 1)
             ? Community.Season.AUTUMN : Community.Season.SPRING);
         colony.invalidateCache();
         csRiot(colony, community, random, cs);
+        csResearch(colony, community, cs);
         final int after = level(community.getStrikeShare());
         if (after != before) {
             final String key = (after > before)
@@ -100,6 +103,29 @@ public final class ColonyPopulation {
                     .addAmount("%percent%", (int)Math.round(100
                             * community.getStrikeShare())));
         }
+    }
+
+    /** @return The level of the best school in a colony, 0 for none. */
+    static int academyLevel(Colony colony) {
+        int level = 0;
+        for (Building b : colony.getBuildings()) {
+            final String id = b.getType().getId();
+            level = Math.max(level,
+                "model.building.university".equals(id) ? 3
+                : "model.building.college".equals(id) ? 2
+                : "model.building.schoolhouse".equals(id) ? 1 : 0);
+        }
+        return level;
+    }
+
+    /** Add what the academies made to the owner's learning. */
+    private static void csResearch(Colony colony, Community community,
+                                   ChangeSet cs) {
+        final ServerPlayer owner = (ServerPlayer)colony.getOwner();
+        final double points = community.getResearch();
+        if (points <= 0) return;
+        owner.setResearch(owner.getResearch() + points);
+        owner.csStudy(cs);
     }
 
     /** Burn and loot as the mob does, and tell the owner. */
