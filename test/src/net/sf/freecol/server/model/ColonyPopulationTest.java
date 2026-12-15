@@ -22,6 +22,8 @@ import net.sf.freecol.common.model.Turn;
 import net.sf.freecol.common.model.WorkLocation;
 import net.sf.freecol.common.model.pop.Community;
 import net.sf.freecol.common.model.pop.Stratum;
+import net.sf.freecol.common.model.pop.Tech;
+import net.sf.freecol.common.networking.SetResearchMessage;
 import net.sf.freecol.common.networking.SetColonyPolicyMessage;
 import net.sf.freecol.server.ServerTestHelper;
 import net.sf.freecol.util.test.FreeColTestCase;
@@ -169,6 +171,43 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertEquals(player.getTechs(), copy.getTechs());
         assertEquals(player.getResearching(), copy.getResearching());
         assertEquals(player.getResearch(), copy.getResearch(), 1e-9);
+    }
+
+    public void testABuiltSchoolMakesResearchSeasonBySeason() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        player.setAI(false);
+        final Tech plough = Tech.IRON_PLOUGH;
+        new SetResearchMessage(plough)
+            .serverHandler(ServerTestHelper.getServer(), player);
+        ServerTestHelper.newTurn();
+        assertEquals("No school, no points", 0.0, player.getResearch(), 1e-9);
+
+        Specification spec = colony.getSpecification();
+        colony.addBuilding(new ServerBuilding(colony.getGame(), colony,
+            spec.getBuildingType("model.building.schoolhouse")));
+        assertEquals(1, ColonyPopulation.academyLevel(colony));
+        // A fresh, unmanaged city riots within a few seasons and burns its
+        // school, so look at the quiet first seasons and then top the pool up.
+        double last = 0;
+        for (int i = 0; i < 2; i++) {
+            ServerTestHelper.newTurn();
+            assertTrue("Points pile up", player.getResearch() > last);
+            last = player.getResearch();
+        }
+        assertTrue("A level 1 school makes a few points a season",
+                   last > 1.0 && last < 10.0);
+        assertTrue(player.getTechs().isEmpty());
+        player.setResearch(player.getResearch() + 30);
+        if (ColonyPopulation.academyLevel(colony) == 0) {
+            colony.addBuilding(new ServerBuilding(colony.getGame(), colony,
+                spec.getBuildingType("model.building.schoolhouse")));
+        }
+        ServerTestHelper.newTurn();
+        assertTrue("Iron plough learned", player.getTechs().contains(plough));
+        assertNull("Nothing chosen next", player.getResearching());
+        assertTrue("Cost was taken off", player.getResearch() < 20);
     }
 
     public void testChoosingWhatToStudy() {
