@@ -210,6 +210,35 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertTrue("Cost was taken off", player.getResearch() < 20);
     }
 
+    public void testApoikiaHasNoCrownAndNoFoundingFathers() {
+        Colony colony = found("apoikia");
+        Specification spec = colony.getSpecification();
+        assertFalse(spec.hasCrown());
+        assertTrue(spec.getFoundingFathers().isEmpty());
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        assertNull("No king", player.getMonarch());
+        assertEquals(0, player.getTax());
+        assertNull(player.getREFUnits());
+        assertEquals(0.0, player.getRebelStrengthRatio(false), 1e-9);
+        assertTrue(player.getOfferedFathers().isEmpty());
+        for (int i = 0; i < 40; i++) ServerTestHelper.newTurn();
+        assertEquals("Still no tax", 0, player.getTax());
+        assertTrue(colony.getCommunity() != null);
+        // Nobody can rebel without a crown
+        assertTrue(ServerTestHelper.getInGameController()
+            .declareIndependence(player, "Free", "Land")
+            .toString().length() > 0);
+        assertFalse(player.isRebel());
+    }
+
+    public void testOtherRulesKeepTheirKing() {
+        Colony colony = found("freecol");
+        Specification spec = colony.getSpecification();
+        assertTrue(spec.hasCrown());
+        assertFalse(spec.getFoundingFathers().isEmpty());
+        assertNotNull(colony.getOwner().getMonarch());
+    }
+
     public void testChoosingWhatToStudy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();

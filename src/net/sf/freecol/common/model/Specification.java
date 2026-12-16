@@ -1036,6 +1036,19 @@ public final class Specification implements OptionContainer {
     }
 
 
+    /**
+     * Do the rules have a crown (a monarch who taxes, a royal army, a
+     * declaration of independence)?  Only rules that say otherwise,
+     * such as Apoikia, have none.
+     *
+     * @return True unless the rules turn the crown off.
+     */
+    public boolean hasCrown() {
+        return !(hasOption("model.option.crown", BooleanOption.class)
+            && !getBoolean("model.option.crown"));
+    }
+
+
     // Option routines including DifficultyLevels which are option groups
     // Interface OptionContainer
 
@@ -2292,7 +2305,7 @@ public final class Specification implements OptionContainer {
         // Coronado gained an ability in the freecol ruleset
         FoundingFather coronado
             = getFoundingFather("model.foundingFather.franciscoDeCoronado");
-        if ("freecol".equals(getId())
+        if (coronado != null && "freecol".equals(getId())
             && !coronado.hasAbility(Ability.SEE_ALL_COLONIES)) {
             coronado.addAbility(new Ability(Ability.SEE_ALL_COLONIES,
                                             coronado, true));
@@ -2381,7 +2394,9 @@ public final class Specification implements OptionContainer {
         FoundingFather bolivar
             = getFoundingFather("model.foundingFather.simonBolivar");
         boolean bolivarAdd = false;
-        if (!bolivar.getEvents().isEmpty()) {
+        if (bolivar == null) {
+            // Rules without Founding Fathers have nothing to convert
+        } else if (!bolivar.getEvents().isEmpty()) {
             bolivar.setEvents(Collections.<Event>emptyList());
             bolivarAdd = true;
         } else if (bolivar.hasModifier(Modifier.LIBERTY)) {
@@ -2437,7 +2452,7 @@ public final class Specification implements OptionContainer {
         }
 
         // Added modifier to Coronado
-        if (!coronado.hasModifier(Modifier.EXPOSED_TILES_RADIUS)) {
+        if (coronado != null && !coronado.hasModifier(Modifier.EXPOSED_TILES_RADIUS)) {
             coronado.addModifier(new Modifier(Modifier.EXPOSED_TILES_RADIUS,
                     3.0f, Modifier.ModifierType.ADDITIVE, coronado, 0));
             ret = true;

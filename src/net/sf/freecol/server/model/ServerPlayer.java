@@ -267,7 +267,9 @@ public class ServerPlayer extends Player implements TurnTaker {
                 this.europe = new ServerEurope(game, this);
                 initializeHighSeas();
                 if (this.playerType == PlayerType.COLONIAL) {
-                    this.monarch = new Monarch(game, this);
+                    if (game.getSpecification().hasCrown()) {
+                        this.monarch = new Monarch(game, this);
+                    }
                     // In BR#2615 misiulo reports that Col1 players start
                     // with 2 crosses.  This is surprising, but you could
                     // argue that some level of religious unrest might
@@ -4295,7 +4297,7 @@ outer:  for (Effect effect : effects) {
             cs.addPartial(See.only(this), this,
                           "gold", String.valueOf(this.getGold()));
         } else {
-            getMonarch().setDispleasure(true);
+            if (getMonarch() != null) getMonarch().setDispleasure(true);
             cs.add(See.only(this),
                    new MonarchActionMessage(Monarch.MonarchAction.DISPLEASURE,
                        StringTemplate.template(Monarch.MonarchAction.DISPLEASURE.getTextKey()),

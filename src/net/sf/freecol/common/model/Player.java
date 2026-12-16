@@ -1642,7 +1642,8 @@ public class Player extends FreeColGameObject implements Nameable {
      * @return A measure of the military viability of this player.
      */
     public double getRebelStrengthRatio(boolean naval) {
-        if (getPlayerType() != PlayerType.COLONIAL) return 0.0;
+        if (getPlayerType() != PlayerType.COLONIAL
+            || getMonarch() == null) return 0.0;
         return strengthRatio(calculateStrength(naval),
             getMonarch().getExpeditionaryForce().calculateStrength(naval));
     }
@@ -1655,7 +1656,8 @@ public class Player extends FreeColGameObject implements Nameable {
      *     or null if not available.
      */
     public List<AbstractUnit> getREFUnits() {
-        return (getPlayerType() == PlayerType.COLONIAL)
+        return (getPlayerType() == PlayerType.COLONIAL
+            && getMonarch() != null)
             ? getMonarch().getExpeditionaryForce().getUnitList()
             : null;
     }

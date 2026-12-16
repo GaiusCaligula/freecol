@@ -156,6 +156,21 @@ public class InGameMenuBar extends FreeColMenuBar {
         update();
     }
 
+    /** @return False if the rules have no king to tax or rebel against. */
+    private boolean hasCrown() {
+        return this.freeColClient == null
+            || this.freeColClient.getGame() == null
+            || this.freeColClient.getGame().getSpecification().hasCrown();
+    }
+
+    /** @return False if the rules have no Founding Fathers. */
+    private boolean hasFathers() {
+        return this.freeColClient == null
+            || this.freeColClient.getGame() == null
+            || !this.freeColClient.getGame().getSpecification()
+                .getFoundingFathers().isEmpty();
+    }
+
     private void buildGameMenu() {
         // --> Game
         JMenu menu = Utility.localizedMenu("menuBar.game");
@@ -174,7 +189,7 @@ public class InGameMenuBar extends FreeColMenuBar {
         menu.addSeparator();
 
         menu.add(getMenuItem(ChatAction.id));
-        menu.add(getMenuItem(DeclareIndependenceAction.id));
+        if (hasCrown()) menu.add(getMenuItem(DeclareIndependenceAction.id));
         menu.add(getMenuItem(EndTurnAction.id));
 
         menu.addSeparator();
@@ -286,7 +301,9 @@ public class InGameMenuBar extends FreeColMenuBar {
         menu.add(getMenuItem(ReportColonyAction.id));
         menu.add(getMenuItem(ReportForeignAction.id));
         menu.add(getMenuItem(ReportIndianAction.id));
-        menu.add(getMenuItem(ReportContinentalCongressAction.id));
+        if (hasFathers()) {
+            menu.add(getMenuItem(ReportContinentalCongressAction.id));
+        }
         menu.add(getMenuItem(ReportTechAction.id));
         menu.add(getMenuItem(ReportMilitaryAction.id));
         menu.add(getMenuItem(ReportNavalAction.id));
@@ -320,7 +337,8 @@ public class InGameMenuBar extends FreeColMenuBar {
         if (player == null) return;
 
         final String text = Messages.message(StringTemplate
-            .template("menuBar.statusLine")
+            .template(hasCrown() ? "menuBar.statusLine"
+                                 : "menuBar.statusLineFree")
             .addAmount("%gold%", player.getGold())
             .addAmount("%tax%", player.getTax())
             .addAmount("%score%", player.getScore())

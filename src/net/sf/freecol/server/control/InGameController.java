@@ -1385,6 +1385,9 @@ public final class InGameController extends Controller {
                                          String nationName, String countryName) {
         final ServerGame game = getGame();
         final Specification spec = game.getSpecification();
+        if (!spec.hasCrown() || serverPlayer.getMonarch() == null) {
+            return serverPlayer.clientError("There is no crown to rebel against.");
+        }
         ChangeSet cs = new ChangeSet();
 
         // Cross the Rubicon

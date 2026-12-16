@@ -173,3 +173,9 @@ Every academy you own adds to the one research pool of the polis. One tech is st
 | Politics and law | Written laws (40) +20% calm; Council of elders (80) riot line +1; Grant of citizenship (100) −30% friction with strangers; Equal law (200) +30% calm |
 
 Costs and amounts are first guesses and live in `Tech.java`.
+
+## No king, no Founding Fathers
+
+The Apoikia rules set `model.option.crown` to false and delete every Founding Father. A polis has no Monarch, so there are no tax raises, boycotts, mercenary offers, royal expeditionary force, intervention force or Declaration of Independence. The Declare Independence and Continental Congress menu items are hidden, and the status line leaves out the tax rate. Learning comes from the academies and the tech tree instead. Other rulesets are unchanged: `Specification.hasCrown()` is true unless the rules turn it off.
+
+Still to do: Europe screen and its king's-ships vocabulary, Crown-flavoured text in the messages, and gold itself (the gift-barter economy).

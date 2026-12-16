@@ -21,6 +21,35 @@
     </unit-type>
   </unit-types>
 
+  <founding-fathers>
+    <!-- No Continental Congress: learning comes from the academies. -->
+    <delete id="model.foundingFather.adamSmith"/>
+    <delete id="model.foundingFather.bartolomeDeLasCasas"/>
+    <delete id="model.foundingFather.benjaminFranklin"/>
+    <delete id="model.foundingFather.fatherJeanDeBrebeuf"/>
+    <delete id="model.foundingFather.ferdinandMagellan"/>
+    <delete id="model.foundingFather.francisDrake"/>
+    <delete id="model.foundingFather.franciscoDeCoronado"/>
+    <delete id="model.foundingFather.georgeWashington"/>
+    <delete id="model.foundingFather.henryHudson"/>
+    <delete id="model.foundingFather.hernanCortes"/>
+    <delete id="model.foundingFather.hernandoDeSoto"/>
+    <delete id="model.foundingFather.jacobFugger"/>
+    <delete id="model.foundingFather.janDeWitt"/>
+    <delete id="model.foundingFather.johnPaulJones"/>
+    <delete id="model.foundingFather.juanDeSepulveda"/>
+    <delete id="model.foundingFather.laSalle"/>
+    <delete id="model.foundingFather.paulRevere"/>
+    <delete id="model.foundingFather.peterMinuit"/>
+    <delete id="model.foundingFather.peterStuyvesant"/>
+    <delete id="model.foundingFather.pocahontas"/>
+    <delete id="model.foundingFather.simonBolivar"/>
+    <delete id="model.foundingFather.thomasJefferson"/>
+    <delete id="model.foundingFather.thomasPaine"/>
+    <delete id="model.foundingFather.williamBrewster"/>
+    <delete id="model.foundingFather.williamPenn"/>
+  </founding-fathers>
+
   <indian-nation-types>
     <!-- The peoples of the standard rules -->
     <delete id="model.nationType.inca"/>
@@ -130,6 +159,8 @@
         <!-- Settlements have social groups. -->
         <booleanOption id="model.option.populationGroups"
                        defaultValue="true"/>
+        <!-- No king: no tax raises, no royal army, no independence. -->
+        <booleanOption id="model.option.crown" defaultValue="false"/>
       </optionGroup>
       <optionGroup id="gameOptions.years">
         <!-- Negative years are BC.  Two seasons a year from the start. -->

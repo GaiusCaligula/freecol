@@ -632,6 +632,7 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
         }
 
         if (game.getTurn().getNumber() > 300
+            && player.getMonarch() != null
             && player.isAtWar()
             && randoms[cheatIndex++] < offensiveLandUnitCheatPercent) {
             // - collect enemies, prefer not to antagonize the strong or
