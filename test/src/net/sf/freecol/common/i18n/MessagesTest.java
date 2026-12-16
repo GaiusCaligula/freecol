@@ -77,6 +77,22 @@ public class MessagesTest extends FreeColTestCase {
         Messages.loadMessageBundle(Locale.US);
     }
 
+    public void testApoikiaCallsEuropeTheMotherPolis() {
+        Messages.loadMessageBundle(Locale.US);
+        assertEquals("Europe", Messages.message("europeAction.name"));
+        Messages.applyRulesetMessages("apoikia");
+        try {
+            assertEquals("Mother polis", Messages.message("europeAction.name"));
+            assertEquals("Sail to the mother polis",
+                         Messages.message("goToEurope"));
+            assertEquals("Mother polis",
+                         Messages.message("model.player.independentMarket"));
+        } finally {
+            Messages.applyRulesetMessages(null);
+        }
+        assertEquals("Europe", Messages.message("europeAction.name"));
+    }
+
     public void testMessageString() {
         assertEquals("Press enter in order to end the turn.",
             Messages.message("infoPanel.endTurn"));
