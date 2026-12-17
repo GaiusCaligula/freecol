@@ -246,6 +246,14 @@ public class Player extends FreeColGameObject implements Nameable {
         this.researching = tech;
     }
 
+    public double getSplendour() {
+        return this.splendour;
+    }
+
+    public void setSplendour(double splendour) {
+        this.splendour = splendour;
+    }
+
     public double getResearch() {
         return this.research;
     }
@@ -345,6 +353,9 @@ public class Player extends FreeColGameObject implements Nameable {
 
     /** Research points stored toward it. */
     protected double research = 0.0;
+
+    /** How splendid this polis looks to the world. */
+    protected double splendour = 0.0;
 
     // Temporary/transient variables, do not serialize.
 
@@ -4168,6 +4179,7 @@ public class Player extends FreeColGameObject implements Nameable {
         this.techs.addAll(o.techs);
         this.researching = o.researching;
         this.research = o.research;
+        this.splendour = o.splendour;
         this.independentNationName = o.getIndependentNationName();
         this.playerType = o.getPlayerType();
         this.changeNationType(o.getNationType());
@@ -4323,6 +4335,9 @@ public class Player extends FreeColGameObject implements Nameable {
         }
         if (this.research != 0.0) {
             xw.writeAttribute("research", String.valueOf(this.research));
+        }
+        if (this.splendour != 0.0) {
+            xw.writeAttribute("splendour", String.valueOf(this.splendour));
         }
     }
 
@@ -4506,6 +4521,7 @@ public class Player extends FreeColGameObject implements Nameable {
         this.researching = Tech.parse(studying).stream().findFirst()
             .orElse(null);
         this.research = Double.parseDouble(xr.getAttribute("research", "0"));
+        this.splendour = Double.parseDouble(xr.getAttribute("splendour", "0"));
 
         entryTile = xr.makeFreeColObject(game, ENTRY_LOCATION_TAG,
                                          Tile.class, false);

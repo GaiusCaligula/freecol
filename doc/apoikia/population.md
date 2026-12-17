@@ -179,3 +179,15 @@ Costs and amounts are first guesses and live in `Tech.java`.
 The Apoikia rules set `model.option.crown` to false and delete every Founding Father. A polis has no Monarch, so there are no tax raises, boycotts, mercenary offers, royal expeditionary force, intervention force or Declaration of Independence. The Declare Independence and Continental Congress menu items are hidden, and the status line leaves out the tax rate. Learning comes from the academies and the tech tree instead. Other rulesets are unchanged: `Specification.hasCrown()` is true unless the rules turn it off.
 
 Still to do: Europe screen and its king's-ships vocabulary, Crown-flavoured text in the messages, and gold itself (the gift-barter economy).
+
+## Splendour and perceived threat
+
+Both are worked out each season in `PolisStanding` (server) from the rules in `Standing` (common).
+
+**Splendour** belongs to the polis. Each colony shows `2·ln(1 + households)` for its size, up to 4 more for goods bartered away, and half a point per level of temples and schools (church 1, cathedral 2, Workshop school/Gymnasium/Academy 1/2/3), all multiplied by the share of the city that is not on strike. Every tech learned adds 1.5 to the polis's target. Splendour moves a fifth of the way toward that target each season, so a polis in unrest loses it quickly. It adds up to 50% to the newcomers trade draws (1% per point).
+
+**Perceived threat** is felt by each local settlement within 10 tiles of a colony. A colony presses on it with `√households × (1 − distance/10)`. Each season the settlement's alarm toward you changes by `pressure × (3 + 12 × share under arms) − (4 + 12 × Greek level)`, no more than +12 and no less than −30 (only settlements with pressure are touched). Half of any rise goes up to the whole people, so the usual native anger rules (demands, raids, war) apply. A polis that stays small and unarmed is forgotten; a large one that keeps a levy is feared.
+
+**Greek customs** (hellenisation, 0 to 100, level 1/2/3 at 25/50/75). A settlement that is not angry with you gains `0.15 × splendour × min(1, pressure)` a season. Level 1 makes it calmer (alarm falls faster). Level 2 gives it 40 muskets, level 3 30 horses, and its warriors fight 15% better per level (offence and defence). Trading closeness for safety: the friendlier a neighbour becomes, the more dangerous it is if it ever turns.
+
+The Splendour and neighbours report (Report menu) lists splendour by colony and, for each local people, the settlements you know, their mood, the pressure your colonies put on them and how many have taken up Greek customs.

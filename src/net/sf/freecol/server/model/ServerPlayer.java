@@ -4713,6 +4713,12 @@ outer:  for (Effect effect : effects) {
             }
         }
 
+        // Splendour and perceived threat
+        if (ColonyPopulation.isEnabled(spec) && isEuropean()
+            && !getColonyList().isEmpty()) {
+            PolisStanding.csNewSeason(this, random, cs);
+        }
+
         // Update stances
         while (!stanceDirty.isEmpty()) {
             Player s = stanceDirty.remove(0);

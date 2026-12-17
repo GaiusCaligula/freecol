@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.EnumMap;
 import java.util.ArrayList;
 import net.sf.freecol.common.model.Colony;
+import net.sf.freecol.common.model.SimpleCombatModel;
+import net.sf.freecol.common.model.Tension;
+import net.sf.freecol.common.model.IndianSettlement;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.Player;
 import net.sf.freecol.common.model.Specification;
@@ -237,6 +240,81 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertTrue(spec.hasCrown());
         assertFalse(spec.getFoundingFathers().isEmpty());
         assertNotNull(colony.getOwner().getMonarch());
+    }
+
+    private IndianSettlement meetNeighbours(Colony colony, int x) {
+        final Game game = colony.getGame();
+        final Player polis = colony.getOwner();
+        final Player sicels = game.getPlayerByNationId("model.nation.sicel");
+        polis.setStance(sicels, Stance.PEACE);
+        sicels.setStance(polis, Stance.PEACE);
+        IndianSettlement camp = new FreeColTestCase.IndianSettlementBuilder(game)
+            .player(sicels).settlementTile(game.getMap().getTile(x, 8))
+            .initialBravesInCamp(3).build();
+        camp.setAlarm(polis, new Tension(Tension.TENSION_MIN));
+        return camp;
+    }
+
+    public void testNeighboursTakeUpGreekCustomsAndGrowWary() {
+        Colony colony = found("apoikia");
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        final Player polis = colony.getOwner();
+        assertEquals(0.0, camp.getHellenisation(), 1e-9);
+        for (int i = 0; i < 40; i++) ServerTestHelper.newTurn();
+        assertTrue("The polis grows splendid", polis.getSplendour() > 0.1);
+        assertTrue("Customs spread: " + camp.getHellenisation(),
+                   camp.getHellenisation() > 1.0);
+        assertTrue(camp.getHellenisation() <= 100.0);
+    }
+
+    public void testBigPolisFrightensNeighboursAndArmiesMore() {
+        Colony colony = found("apoikia");
+        IndianSettlement camp = meetNeighbours(colony, 7);
+        final Player polis = colony.getOwner();
+        ServerTestHelper.newTurn();
+        colony.getCommunity().addPeople(Stratum.FARMERS, 8000);
+        final int before = camp.getAlarm(polis).getValue();
+        ServerTestHelper.newTurn();
+        final int after = camp.getAlarm(polis).getValue();
+        assertTrue("A big city is a threat: " + before + " -> " + after,
+                   after > before);
+    }
+
+    public void testNeighboursOutOfRangeAreLeftAlone() {
+        Colony colony = found("apoikia");
+        Game game = colony.getGame();
+        // Far from the colony at (5,8)
+        IndianSettlement camp = meetNeighbours(colony, 18);
+        Tension before = camp.getAlarm(colony.getOwner());
+        final int value = before.getValue();
+        for (int i = 0; i < 20; i++) ServerTestHelper.newTurn();
+        assertEquals(0.0, camp.getHellenisation(), 1e-9);
+        assertEquals(value, camp.getAlarm(colony.getOwner()).getValue());
+    }
+
+    public void testAngryNeighboursDoNotAdoptOurWays() {
+        Colony colony = found("apoikia");
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        final Player polis = colony.getOwner();
+        for (int i = 0; i < 20; i++) {
+            camp.setAlarm(polis, new Tension(Tension.Level.HATEFUL.getLimit()));
+            ServerTestHelper.newTurn();
+        }
+        assertEquals(0.0, camp.getHellenisation(), 1e-9);
+    }
+
+    public void testGreekCustomsMakeWarriorsFightBetter() {
+        Colony colony = found("apoikia");
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        final Game game = colony.getGame();
+        Unit brave = camp.getOwnedUnitList().get(0);
+        final SimpleCombatModel model = new SimpleCombatModel();
+        final Unit target = colony.getUnitList().get(0);
+        final double plain = model.getOffencePower(brave, target);
+        camp.setHellenisation(80.0);
+        assertEquals(3, camp.getHellenisationLevel());
+        final double greek = model.getOffencePower(brave, target);
+        assertTrue("Greek ways: " + plain + " -> " + greek, greek > plain * 1.3);
     }
 
     public void testChoosingWhatToStudy() {

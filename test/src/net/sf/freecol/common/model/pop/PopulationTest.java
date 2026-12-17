@@ -332,6 +332,34 @@ public class PopulationTest extends TestCase {
         return c.getStore(Good.GRAIN);
     }
 
+    public void testStandingRules() {
+        assertTrue(Standing.pressure(1500, 1) > Standing.pressure(1500, 8));
+        assertEquals(0.0, Standing.pressure(1500, Standing.RANGE), 1e-9);
+        assertTrue(Standing.pressure(5000, 3) > Standing.pressure(1000, 3));
+        // Power frightens, soldiers more so, Greek customs calm
+        assertTrue(Standing.alarm(2.0, 0.0, 0) > 0);
+        assertTrue(Standing.alarm(2.0, 0.1, 0) > Standing.alarm(2.0, 0.0, 0));
+        assertTrue(Standing.alarm(2.0, 0.0, 3) < Standing.alarm(2.0, 0.0, 0));
+        assertTrue(Standing.alarm(0.2, 0.0, 0) < 0);
+        // Splendour draws customs, but not from the hostile
+        assertTrue(Standing.hellenise(20, 1.0, false)
+                   > Standing.hellenise(5, 1.0, false));
+        assertEquals(0.0, Standing.hellenise(20, 1.0, true), 1e-9);
+        assertEquals(0, Standing.level(10));
+        assertEquals(1, Standing.level(25));
+        assertEquals(3, Standing.level(99));
+        assertTrue(Standing.fight(3) > Standing.fight(1));
+        assertEquals(1.0, Standing.fight(0), 1e-9);
+        // Trade and strikes
+        assertTrue(Standing.colonySplendour(3000, 0, 100, 0)
+                   > Standing.colonySplendour(3000, 0, 0, 0));
+        assertTrue(Standing.colonySplendour(3000, 0.5, 100, 0)
+                   < Standing.colonySplendour(3000, 0, 100, 0));
+        double s = 0;
+        for (int i = 0; i < 100; i++) s = Standing.next(s, 10);
+        assertEquals(10.0, s, 0.01);
+    }
+
     public void testTechsChangeTheCity() {
         final java.util.Set<Tech> none = java.util.EnumSet.noneOf(Tech.class);
         assertTrue(grainAfter(java.util.EnumSet.of(Tech.IRON_PLOUGH))

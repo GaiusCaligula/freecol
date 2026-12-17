@@ -114,6 +114,19 @@ public class SimpleCombatModel extends CombatModel {
     }
 
     /**
+     * Men of a settlement that has taken up Greek customs fight better.
+     *
+     * @param unit The fighting {@code Unit}.
+     * @return A multiplier for its base strength, 1 for most units.
+     */
+    private static double customs(Unit unit) {
+        final IndianSettlement home = unit.getHomeIndianSettlement();
+        return (home == null) ? 1.0
+            : net.sf.freecol.common.model.pop.Standing.fight(
+                home.getHellenisationLevel());
+    }
+
+    /**
      * Get the offensive power of a unit attacking another.
      *
      * @param attacker The attacker.
@@ -244,11 +257,12 @@ public class SimpleCombatModel extends CombatModel {
 
             // Base offense
             result.add(new Modifier(Modifier.OFFENCE,
-                                    attackerUnit.getType().getBaseOffence()
+                                    (float)(customs(attackerUnit)
+                                    * (attackerUnit.getType().getBaseOffence()
                                     + ((attackerUnit.getArmy() == null) ? 0
                                         : (float)(attackerUnit.getArmy().getOffence()
                                             * (1.0 + attackerUnit.getOwner()
-                                                .techBonus(Tech.Effect.ATTACK)))),
+                                                .techBonus(Tech.Effect.ATTACK)))))),
                                     ModifierType.ADDITIVE,
                                     Specification.BASE_OFFENCE_SOURCE,
                                     Modifier.BASE_COMBAT_INDEX));
@@ -442,11 +456,12 @@ public class SimpleCombatModel extends CombatModel {
 
             // Base defence
             result.add(new Modifier(Modifier.DEFENCE,
-                                    defenderUnit.getType().getBaseDefence()
+                                    (float)(customs(defenderUnit)
+                    * (defenderUnit.getType().getBaseDefence()
                     + ((defenderUnit.getArmy() == null) ? 0
                         : (float)(defenderUnit.getArmy().getDefence()
                             * (1.0 + defenderUnit.getOwner()
-                                .techBonus(Tech.Effect.DEFENCE)))),
+                                .techBonus(Tech.Effect.DEFENCE)))))),
                                     ModifierType.ADDITIVE,
                                     Specification.BASE_DEFENCE_SOURCE,
                                     Modifier.BASE_COMBAT_INDEX));

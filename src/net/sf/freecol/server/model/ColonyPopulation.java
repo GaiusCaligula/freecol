@@ -83,6 +83,7 @@ public final class ColonyPopulation {
         community.setGarrison(garrisonOf(colony));
         community.setTechs(colony.getOwner().getTechs());
         community.setAcademy(academyLevel(colony));
+        community.setSplendour(colony.getOwner().getSplendour());
         equip(community, colony);
         final int before = level(community.getStrikeShare());
         community.step((colony.getGame().getTurn().getSeason() == 1)

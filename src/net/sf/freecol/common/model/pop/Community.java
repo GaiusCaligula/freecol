@@ -127,6 +127,9 @@ public class Community {
     /** The level of the best academy, not saved. */
     private int academy = 0;
 
+    /** How splendid the polis looks, which draws newcomers. */
+    private double splendour = 0.0;
+
     /** Research points that each level of academy makes in a season. */
     private static final double[] RESEARCH = { 0.0, 2.0, 4.0, 8.0 };
 
@@ -233,6 +236,10 @@ public class Community {
                 : "model.building.schoolhouse".equals(id) ? 1 : 0);
         }
         return level;
+    }
+
+    public void setSplendour(double splendour) {
+        this.splendour = splendour;
     }
 
     public void setAcademy(int level) {
@@ -949,7 +956,8 @@ public class Community {
         }
         // Trade draws newcomers, who unsettle the poor
         final double welcome = ((this.focus == METICS) ? 1.5 : 1.0)
-            * (1.0 + tech(Tech.Effect.MIGRATION));
+            * (1.0 + tech(Tech.Effect.MIGRATION))
+            * (1.0 + Math.min(0.5, 0.01 * this.splendour));
         final double newcomers = Math.min(this.tradeVolume * welcome,
                                           getPopulation() * 0.01 * welcome);
         // Nobody comes to a city that is pressing its foreigners to fight

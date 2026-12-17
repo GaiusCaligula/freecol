@@ -146,6 +146,9 @@ public class IndianSettlement extends Settlement implements TradeLocation {
     /** Used for monitoring the progress towards creating a convert. */
     protected int convertProgress = 0;
 
+    /** How far the settlement has taken up Greek customs, 0 to 100. */
+    protected double hellenisation = 0.0;
+
     /** The number of the turn during which the last tribute was paid. */
     protected int lastTribute = 0;
 
@@ -375,6 +378,22 @@ public class IndianSettlement extends Settlement implements TradeLocation {
         return getTile().getSurroundingTiles(0, getMissionaryLineOfSight());
     }
         
+    /** @return How far this settlement has taken up Greek customs, 0-100. */
+    public double getHellenisation() {
+        return this.hellenisation;
+    }
+
+    public void setHellenisation(double hellenisation) {
+        this.hellenisation = Math.max(0.0, Math.min(
+            net.sf.freecol.common.model.pop.Standing.MAX_HELLENISATION,
+            hellenisation));
+    }
+
+    /** @return The level of Greek customs here, 0 to 3. */
+    public int getHellenisationLevel() {
+        return net.sf.freecol.common.model.pop.Standing.level(this.hellenisation);
+    }
+
     /**
      * Gets the convert progress status for this settlement.
      *
@@ -1568,6 +1587,7 @@ public class IndianSettlement extends Settlement implements TradeLocation {
         this.setOwnedUnitList(game.updateRef(o.getOwnedUnitList()));
         this.missionary = game.update(o.getMissionary(), false);
         this.convertProgress = o.getConvertProgress();
+        this.hellenisation = o.getHellenisation();
         this.lastTribute = o.getLastTribute();
         this.mostHated = o.getMostHated();
         this.setAlarm(o.getAlarm());
@@ -1582,6 +1602,7 @@ public class IndianSettlement extends Settlement implements TradeLocation {
     private static final String CONTACT_LEVEL_TAG = "contactLevel";
     private static final String CONVERT_PROGRESS_TAG = "convertProgress";
     private static final String LAST_TRIBUTE_TAG = "lastTribute";
+    private static final String HELLENISATION_TAG = "hellenisation";
     private static final String LEVEL_TAG = "level";
     private static final String MISSIONARY_TAG = "missionary";
     private static final String MOST_HATED_TAG = "mostHated";
@@ -1607,6 +1628,10 @@ public class IndianSettlement extends Settlement implements TradeLocation {
         String name = getName();
         if (name != null) {
             xw.writeAttribute(NAME_TAG, name);
+        }
+
+        if (hellenisation != 0.0) {
+            xw.writeAttribute(HELLENISATION_TAG, String.valueOf(hellenisation));
         }
 
         if (full) { // Server internal fields only
@@ -1714,6 +1739,9 @@ public class IndianSettlement extends Settlement implements TradeLocation {
         final Specification spec = getSpecification();
 
         lastTribute = xr.getAttribute(LAST_TRIBUTE_TAG, 0);
+
+        hellenisation = Double.parseDouble(
+            xr.getAttribute(HELLENISATION_TAG, "0"));
 
         convertProgress = xr.getAttribute(CONVERT_PROGRESS_TAG, 0);
 

@@ -145,6 +145,7 @@ public class ActionManager extends OptionGroup {
         add(new ReportCargoAction(freeColClient));
         add(new ReportContinentalCongressAction(freeColClient));
         add(new ReportTechAction(freeColClient));
+        add(new ReportStandingAction(freeColClient));
         add(new ReportColonyAction(freeColClient));
         add(new ReportEducationAction(freeColClient));
         add(new ReportExplorationAction(freeColClient));
