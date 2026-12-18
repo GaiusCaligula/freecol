@@ -342,7 +342,8 @@ public class InGameMenuBar extends FreeColMenuBar {
 
         final String text = Messages.message(StringTemplate
             .template(hasCrown() ? "menuBar.statusLine"
-                                 : "menuBar.statusLineFree")
+                : (player.isMonetary()) ? "menuBar.statusLineFree"
+                : "menuBar.statusLineBarter")
             .addAmount("%gold%", player.getGold())
             .addAmount("%tax%", player.getTax())
             .addAmount("%score%", player.getScore())

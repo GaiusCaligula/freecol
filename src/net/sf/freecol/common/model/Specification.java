@@ -1037,6 +1037,17 @@ public final class Specification implements OptionContainer {
 
 
     /**
+     * Is there coined money from the start?  Rules such as Apoikia have
+     * none until a tech brings it.
+     *
+     * @return True unless the rules turn money off.
+     */
+    public boolean hasMoney() {
+        return !(hasOption("model.option.money", BooleanOption.class)
+            && !getBoolean("model.option.money"));
+    }
+
+    /**
      * Do the rules have a crown (a monarch who taxes, a royal army, a
      * declaration of independence)?  Only rules that say otherwise,
      * such as Apoikia, have none.

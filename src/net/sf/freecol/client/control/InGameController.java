@@ -4289,7 +4289,7 @@ public final class InGameController extends FreeColClientHolder {
                 }
                 TradeBuyAction tba = getGUI().getBuyChoice(unit, is,
                     nti.getGoods(), nti.getPrice(),
-                    unit.getOwner().checkGold(nti.getPrice()));
+                    is.canAfford(unit.getOwner(), nti.getPrice()));
                 if (tba == TradeBuyAction.BUY) {
                     askServer().nativeTrade(NativeTradeAction.BUY, nt);
                     return;

@@ -222,3 +222,19 @@ Once a neighbouring settlement has taken up the first level of Greek customs (he
 - **Turn them away**: alarm +10 and the hoplites are a little calmer.
 
 Computer polises receive the envoys. A message names the settlement when envoys arrive and again when the matter is settled.
+
+## Gift and barter
+
+Under the Apoikia rules there is no coined money until the **Coinage** tech (Seafaring and trade, after Emporion) is learned. Until then:
+
+- **Gold does not exist.** Whatever would have been sold for coin (sales in the mother polis, treasure) draws people to the polis instead: one point of immigration for every 8 gold of value. The status line shows no gold.
+- **Goodwill replaces coin with the local peoples.** Each settlement keeps a balance of favour with each polis. Selling goods to a settlement adds their value to what it owes you; a gift adds 1.5 times its value; buying goods from a settlement spends the favour it owes you, so you can buy only up to that balance. The negotiation and haggling are unchanged, but the price is a value in favour. After Coinage the old coin trade returns.
+- **Repayment in kind.** Each season a settlement owed more than 20 repays 10% of the balance as grain to your nearest colony, and 3% of any balance fades.
+- **Clients.** A settlement that owes you 80 or more is a client: its alarm is calmed by 10 a season whenever it is above content, and it is never a tributary.
+- **Debt.** If you owe a settlement more than 30 (negative balance), resentment adds 3 alarm every season.
+- **Tribute.** A frightened settlement (no Greek customs, not hostile, not a client, more alarm from your strength than calm) can be made to pay: the *A fearful neighbour* affair. Demanding grain and hides gives grain and splendour but adds alarm and a debt; sparing them earns favour.
+- **Demands.** A resentful (displeased, not yet hostile) settlement that owes you nothing makes demands when fewer than 2% of your people are under arms: *Demands at the gate*. Pay them off, send them away (more alarm) or give gifts for friendship.
+
+The Splendour and neighbours report shows the favour owed each way and the number of clients for each people.
+
+Not yet done: clients do not yet send warriors to your wars, buying land from natives is still priced in gold, and computer players do not trade or gift to natives.

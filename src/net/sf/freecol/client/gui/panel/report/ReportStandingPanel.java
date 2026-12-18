@@ -36,6 +36,7 @@ import net.sf.freecol.common.model.Player;
 import net.sf.freecol.common.model.StringTemplate;
 import net.sf.freecol.common.model.Tension;
 import net.sf.freecol.common.model.pop.Community;
+import net.sf.freecol.common.model.pop.Goodwill;
 import net.sf.freecol.common.model.pop.Standing;
 
 
@@ -111,9 +112,14 @@ public final class ReportStandingPanel extends ReportPanel {
             any = true;
             int worst = 0;
             double pressure = 0.0;
+            double owed = 0.0, owing = 0.0;
+            int clients = 0;
             final int[] levels = new int[4];
             for (IndianSettlement s : known) {
                 worst = Math.max(worst, s.getAlarm(me).getValue());
+                final double g = s.getGoodwill(me);
+                if (g > 0) owed += g; else owing -= g;
+                if (Goodwill.isClient(g)) clients++;
                 levels[s.getHellenisationLevel()]++;
                 double p = 0.0;
                 for (Colony c : colonies) {
@@ -135,6 +141,14 @@ public final class ReportStandingPanel extends ReportPanel {
                 .addName("%l2%", String.valueOf(levels[2]))
                 .addName("%l3%", String.valueOf(levels[3])))),
                 "gapleft 12");
+            if (owed > 0.5 || owing > 0.5) {
+                reportPanel.add(wrap(Messages.message(StringTemplate
+                    .template("report.standing.favour")
+                    .addName("%owed%", String.valueOf(Math.round(owed)))
+                    .addName("%owing%", String.valueOf(Math.round(owing)))
+                    .addName("%clients%", String.valueOf(clients)))),
+                    "gapleft 36");
+            }
         }
         if (!any) {
             reportPanel.add(new JLabel(Messages.message(

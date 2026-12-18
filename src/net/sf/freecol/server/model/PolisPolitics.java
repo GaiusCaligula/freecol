@@ -34,6 +34,7 @@ import net.sf.freecol.common.model.StringTemplate;
 import net.sf.freecol.common.model.pop.Affair;
 import net.sf.freecol.common.model.pop.Community;
 import net.sf.freecol.common.model.pop.Good;
+import net.sf.freecol.common.model.pop.Goodwill;
 import net.sf.freecol.common.model.pop.Polis;
 import net.sf.freecol.common.model.pop.Regime;
 import net.sf.freecol.common.model.pop.Situation;
@@ -78,43 +79,93 @@ public final class PolisPolitics {
         final Situation sit = Situation.of(communities(polis),
             polis.getSplendour(), polis.getStasis(), polis.getRegime(),
             polis.getTechs());
-        sit.envoys = envoy(polis) != null;
+        sit.envoys = neighbour(polis, Role.ENVOY) != null;
+        sit.tributary = neighbour(polis, Role.TRIBUTARY) != null;
+        sit.demander = neighbour(polis, Role.DEMANDER) != null;
         return sit;
     }
 
+    /** What a neighbour comes to the polis as. */
+    public enum Role {
+        /** A friendly, partly hellenised neighbour with envoys. */
+        ENVOY,
+        /** A frightened, unhellenised neighbour that could be made to pay. */
+        TRIBUTARY,
+        /** A resentful neighbour that could make demands. */
+        DEMANDER
+    }
+
+    /** @return The role a matter is about, or null. */
+    static Role roleOf(Affair a) {
+        switch (a) {
+        case EMBASSY: return Role.ENVOY;
+        case TRIBUTE: return Role.TRIBUTARY;
+        case DEMAND: return Role.DEMANDER;
+        default: return null;
+        }
+    }
+
+    /** @return The settlement that would send envoys. */
+    public static IndianSettlement envoy(ServerPlayer polis) {
+        return neighbour(polis, Role.ENVOY);
+    }
+
     /**
-     * The most hellenised settlement near the polis that is not at odds
-     * with it: the one that would send envoys.
+     * The settlement near the polis that fits a role best.
      *
      * @param polis The polis.
+     * @param role The role.
      * @return A settlement, or null.
      */
-    public static IndianSettlement envoy(ServerPlayer polis) {
+    public static IndianSettlement neighbour(ServerPlayer polis, Role role) {
+        final double soldiers = PolisStanding.soldiers(polis);
         IndianSettlement best = null;
+        double bestScore = -1.0;
         for (Player nation : polis.getGame().getLiveNativePlayerList()) {
             if (!nation.hasContacted(polis)) continue;
             for (IndianSettlement s : nation.getIndianSettlementList()) {
                 final Tension alarm = s.getAlarm(polis);
-                if (alarm == null || s.getHellenisationLevel() < 1
-                    || alarm.getLevel().ordinal()
-                        >= Tension.Level.ANGRY.ordinal()) continue;
-                boolean near = false;
+                if (alarm == null) continue;
+                final int level = alarm.getLevel().ordinal();
+                double pressure = 0.0;
                 for (Colony c : polis.getColonyList()) {
-                    if (c.getCommunity() != null
-                        && Standing.pressure(c.getCommunity().getPopulation(),
-                            s.getTile().getDistanceTo(c.getTile())) > 0.0) {
-                        near = true;
-                        break;
-                    }
+                    if (c.getCommunity() == null) continue;
+                    pressure += Standing.pressure(
+                        c.getCommunity().getPopulation(),
+                        s.getTile().getDistanceTo(c.getTile()));
                 }
-                if (near && (best == null || s.getHellenisation()
-                                             > best.getHellenisation())) {
+                if (pressure <= 0.0) continue;
+                final boolean hostile = level >= Tension.Level.ANGRY.ordinal();
+                double score;
+                switch (role) {
+                case ENVOY:
+                    if (hostile || s.getHellenisationLevel() < 1) continue;
+                    score = s.getHellenisation();
+                    break;
+                case TRIBUTARY:
+                    if (hostile || s.getHellenisationLevel() > 0
+                        || Goodwill.isClient(s.getGoodwill(polis))
+                        || Standing.alarm(pressure, soldiers, 0) <= 0) continue;
+                    score = pressure;
+                    break;
+                default:
+                    if (level != Tension.Level.DISPLEASED.ordinal()
+                        || soldiers >= DEMAND_SOLDIERS
+                        || s.getGoodwill(polis) > 0) continue;
+                    score = alarm.getValue();
+                    break;
+                }
+                if (score > bestScore) {
                     best = s;
+                    bestScore = score;
                 }
             }
         }
         return best;
     }
+
+    /** Below this share under arms, neighbours dare to make demands. */
+    static final double DEMAND_SOLDIERS = 0.02;
 
     /** One season of politics. */
     static void csNewSeason(ServerPlayer polis, Random random, ChangeSet cs) {
@@ -161,20 +212,18 @@ public final class PolisPolitics {
             if (polis.isAI()) {
                 csAnswer(polis, bestOption(raised, sit), cs);
             } else {
-                final IndianSettlement from = (raised == Affair.EMBASSY)
-                    ? envoy(polis) : null;
+                final Role role = roleOf(raised);
+                final IndianSettlement from = (role == null) ? null
+                    : neighbour(polis, role);
                 if (from != null) {
                     cs.addMessage(polis, new ModelMessage(
                         MessageType.FOREIGN_DIPLOMACY,
-                        "model.polis.embassyArrived", from)
+                        "model.polis.arrived." + raised.name().toLowerCase(),
+                        from)
                         .addName("%settlement%", from.getName())
                         .addStringTemplate("%nation%",
                             from.getOwner().getNationLabel()));
                 }
-                cs.addMessage(polis, new ModelMessage(MessageType.WARNING,
-                    "model.polis.affair", polis)
-                    .addStringTemplate("%affair%",
-                        StringTemplate.template(raised.getKey() + ".title")));
             }
         }
         cs.add(See.only(polis), polis);
@@ -226,7 +275,12 @@ public final class PolisPolitics {
         polis.setPendingEvent(null);
         polis.setEventAge(0);
         polis.setQuiet(0);
-        for (Affair.Fx fx : affair.getEffects(option)) csApply(polis, fx, sit, cs);
+        final Role role = roleOf(affair);
+        final IndianSettlement who = (role == null) ? null
+            : neighbour(polis, role);
+        for (Affair.Fx fx : affair.getEffects(option)) {
+            csApply(polis, fx, sit, who, cs);
+        }
         for (Colony c : polis.getColonyList()) {
             c.invalidateCache();
             cs.add(See.only(polis), c);
@@ -284,7 +338,8 @@ public final class PolisPolitics {
     }
 
     private static void csApply(ServerPlayer polis, Affair.Fx fx,
-                                Situation sit, ChangeSet cs) {
+                                Situation sit, IndianSettlement who,
+                                ChangeSet cs) {
         switch (fx.kind) {
         case MOOD:
             for (Community c : communities(polis)) c.agitate(fx.stratum, fx.amount);
@@ -338,8 +393,8 @@ public final class PolisPolitics {
                         StringTemplate.template(fx.tech.getNameKey())));
             }
             break;
-        case ENVOY_ALARM: case ENVOY_CUSTOMS:
-            csEnvoys(polis, fx, cs);
+        case NEIGHBOUR_ALARM: case NEIGHBOUR_CUSTOMS: case NEIGHBOUR_GOODWILL:
+            csNeighbour(polis, fx, who, cs);
             break;
         case REGIME:
             csReform(polis, fx.regime, true, cs);
@@ -352,20 +407,26 @@ public final class PolisPolitics {
         }
     }
 
-    private static void csEnvoys(ServerPlayer polis, Affair.Fx fx,
-                                 ChangeSet cs) {
-        final IndianSettlement s = envoy(polis);
+    private static void csNeighbour(ServerPlayer polis, Affair.Fx fx,
+                                    IndianSettlement s, ChangeSet cs) {
         if (s == null) return;
         final String key;
-        if (fx.kind == Affair.Fx.Kind.ENVOY_ALARM) {
+        switch (fx.kind) {
+        case NEIGHBOUR_ALARM:
             ((ServerIndianSettlement)s).csModifyAlarm(polis, (int)fx.amount,
                 fx.amount > 0, cs);
             key = (fx.amount < 0) ? "model.polis.embassy.warmer"
                                   : "model.polis.embassy.cooler";
-        } else {
+            break;
+        case NEIGHBOUR_GOODWILL:
+            s.addGoodwill(polis, fx.amount);
+            cs.add(See.perhaps(), s);
+            return;
+        default:
             s.setHellenisation(s.getHellenisation() + fx.amount);
             cs.add(See.perhaps(), s);
             key = "model.polis.embassy.customs";
+            break;
         }
         cs.addMessage(polis, new ModelMessage(MessageType.FOREIGN_DIPLOMACY,
             key, s).addName("%settlement%", s.getName())

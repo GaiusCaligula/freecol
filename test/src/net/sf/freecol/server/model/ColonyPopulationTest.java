@@ -17,6 +17,8 @@ import net.sf.freecol.common.model.Colony;
 import net.sf.freecol.common.model.pop.Situation;
 import net.sf.freecol.common.model.pop.Regime;
 import net.sf.freecol.common.model.pop.Affair;
+import net.sf.freecol.common.model.pop.Good;
+import net.sf.freecol.common.model.pop.Goodwill;
 import net.sf.freecol.common.model.SimpleCombatModel;
 import net.sf.freecol.common.model.Tension;
 import net.sf.freecol.common.model.IndianSettlement;
@@ -444,6 +446,79 @@ public class ColonyPopulationTest extends FreeColTestCase {
 
         camp.setAlarm(player, new Tension(Tension.TENSION_MAX));
         assertNull("Enemies send no envoys", PolisPolitics.envoy(player));
+    }
+
+    public void testNoCoinBeforeCoinage() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        assertFalse(player.isMonetary());
+        final int immigration = player.getImmigration();
+        player.modifyGold(400);
+        assertEquals("No coin to be had", 0, player.getGold());
+        assertTrue("Trade draws people instead",
+                   player.getImmigration() > immigration);
+        player.addTech(Tech.COINAGE);
+        assertTrue(player.isMonetary());
+        player.modifyGold(400);
+        assertEquals(400, player.getGold());
+    }
+
+    public void testFavourIsGivenAndRepaidInKind() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        assertFalse(camp.canAfford(player, 10));
+        camp.addGoodwill(player, 60.0);
+        assertTrue(camp.canAfford(player, 50));
+        assertFalse(camp.canAfford(player, 61));
+        assertEquals("Survives the net", 60.0, camp.getGoodwill(player), 1e-9);
+
+        final Community c = colony.getCommunity();
+        final double grain = c.getStore(Good.GRAIN);
+        PolisImperium.csNewSeason(player, new java.util.Random(1),
+                                  new ChangeSet());
+        assertTrue("Repaid in grain", c.getStore(Good.GRAIN) > grain);
+        assertTrue("Balance falls", camp.getGoodwill(player) < 55.0);
+        assertTrue(camp.getGoodwill(player) > 0.0);
+
+        camp.setGoodwill(player, -60.0);
+        camp.setAlarm(player, new Tension(Tension.TENSION_MIN));
+        PolisImperium.csNewSeason(player, new java.util.Random(1),
+                                  new ChangeSet());
+        assertTrue("An unpaid debt breeds resentment",
+                   camp.getAlarm(player).getValue() > 0);
+    }
+
+    public void testClientsStayCalm() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        camp.setGoodwill(player, 200.0);
+        assertTrue(Goodwill.isClient(camp.getGoodwill(player)));
+        camp.setAlarm(player, new Tension(650));
+        PolisImperium.csNewSeason(player, new java.util.Random(1),
+                                  new ChangeSet());
+        assertTrue("A client is soothed", camp.getAlarm(player).getValue() < 650);
+    }
+
+    public void testFearfulAndResentfulNeighboursComeToTheGate() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        assertNull(PolisPolitics.neighbour(player, PolisPolitics.Role.DEMANDER));
+        camp.setAlarm(player, new Tension(550));
+        assertNull("Content neighbours do not demand",
+            PolisPolitics.neighbour(player, PolisPolitics.Role.DEMANDER));
+        camp.setAlarm(player, new Tension(650));
+        assertSame(camp, PolisPolitics.neighbour(player,
+                                              PolisPolitics.Role.DEMANDER));
+        assertTrue(Affair.DEMAND.isRaised(PolisPolitics.situation(player)));
+
+        player.setPendingEvent(Affair.DEMAND);
+        PolisPolitics.csAnswer(player, 2, new ChangeSet());
+        assertTrue("Gifts buy friendship", camp.getGoodwill(player) >= 25.0);
+        assertNull("A friend makes no demands", PolisPolitics.neighbour(player,
+                                              PolisPolitics.Role.DEMANDER));
     }
 
     public void testChoosingWhatToStudy() {

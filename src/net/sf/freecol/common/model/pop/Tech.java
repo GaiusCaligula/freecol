@@ -39,6 +39,8 @@ public enum Tech {
     HARBOUR_WORKS(Branch.TRADE, 70, Effect.MIGRATION, 0.30, PILOTS_LORE),
     STANDARD_WEIGHTS(Branch.TRADE, 90, Effect.WAREHOUSE, 0.25, PILOTS_LORE),
     EMPORION(Branch.TRADE, 140, Effect.TRADE, 0.30, HARBOUR_WORKS),
+    /** Coined money: until it is learned, trade is gift and barter. */
+    COINAGE(Branch.TRADE, 200, Effect.TRADE, 0.10, EMPORION),
 
     // Warfare
     PHALANX_DRILL(Branch.WAR, 40, Effect.DEFENCE, 0.15),

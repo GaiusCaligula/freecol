@@ -1231,6 +1231,20 @@ public class Player extends FreeColGameObject implements Nameable {
     }
 
     /**
+     * Does this player use coined money?  Not under rules without money
+     * until the tech for coinage is learned.
+     *
+     * @return True if gold counts.
+     */
+    public boolean isMonetary() {
+        if (this.gold == GOLD_NOT_ACCOUNTED || !isEuropean()) return true;
+        final Specification spec = getSpecification();
+        return spec == null || spec.hasMoney()
+            || getTechs().contains(
+                net.sf.freecol.common.model.pop.Tech.COINAGE);
+    }
+
+    /**
      * Checks if the player has enough gold to make a purchase.
      * Use this rather than comparing with getGold(), as this handles
      * players that do not account for gold.
@@ -1250,6 +1264,12 @@ public class Player extends FreeColGameObject implements Nameable {
      * @return The amount of gold post-modification.
      */
     public int modifyGold(int amount) {
+        if (!isMonetary()) {
+            // Before coinage, what would be sold for coin brings people
+            // to the polis instead, drawn by the trade
+            if (amount > 0) modifyImmigration(Math.max(1, amount / 8));
+            return this.gold;
+        }
         if (this.gold != Player.GOLD_NOT_ACCOUNTED) {
             if ((gold + amount) >= 0) {
                 gold += amount;

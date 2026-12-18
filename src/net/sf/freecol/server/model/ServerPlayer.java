@@ -4718,6 +4718,7 @@ outer:  for (Effect effect : effects) {
             && !getColonyList().isEmpty()) {
             PolisStanding.csNewSeason(this, random, cs);
             PolisPolitics.csNewSeason(this, random, cs);
+            PolisImperium.csNewSeason(this, random, cs);
         }
 
         // Update stances

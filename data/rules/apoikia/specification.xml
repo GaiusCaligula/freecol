@@ -161,6 +161,7 @@
                        defaultValue="true"/>
         <!-- No king: no tax raises, no royal army, no independence. -->
         <booleanOption id="model.option.crown" defaultValue="false"/>
+        <booleanOption id="model.option.money" defaultValue="false"/>
       </optionGroup>
       <optionGroup id="gameOptions.years">
         <!-- Negative years are BC.  Two seasons a year from the start. -->

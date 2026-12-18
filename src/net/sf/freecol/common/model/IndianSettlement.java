@@ -149,6 +149,13 @@ public class IndianSettlement extends Settlement implements TradeLocation {
     /** How far the settlement has taken up Greek customs, 0 to 100. */
     protected double hellenisation = 0.0;
 
+    /**
+     * What the settlement owes each European player in goodwill (the
+     * favour of gifts and goods given), or is owed (negative).
+     */
+    protected final java.util.Map<String, Double> goodwill
+        = new java.util.HashMap<>();
+
     /** The number of the turn during which the last tribute was paid. */
     protected int lastTribute = 0;
 
@@ -387,6 +394,37 @@ public class IndianSettlement extends Settlement implements TradeLocation {
         this.hellenisation = Math.max(0.0, Math.min(
             net.sf.freecol.common.model.pop.Standing.MAX_HELLENISATION,
             hellenisation));
+    }
+
+    /** @return What this settlement owes the player in goodwill. */
+    public double getGoodwill(Player player) {
+        return this.goodwill.getOrDefault(player.getId(), 0.0);
+    }
+
+    public void setGoodwill(Player player, double value) {
+        final double v = Math.max(-net.sf.freecol.common.model.pop
+            .Goodwill.LIMIT, Math.min(net.sf.freecol.common.model.pop
+            .Goodwill.LIMIT, value));
+        if (Math.abs(v) < 0.005) this.goodwill.remove(player.getId());
+        else this.goodwill.put(player.getId(), v);
+    }
+
+    public double addGoodwill(Player player, double amount) {
+        setGoodwill(player, getGoodwill(player) + amount);
+        return getGoodwill(player);
+    }
+
+    /**
+     * Can the player pay a price to this settlement?  With coined money
+     * in gold, otherwise from the favour owed to them.
+     *
+     * @param player The buyer.
+     * @param price The price.
+     * @return True if the price can be met.
+     */
+    public boolean canAfford(Player player, int price) {
+        return player.isMonetary() ? player.checkGold(price)
+            : getGoodwill(player) >= price;
     }
 
     /** @return The level of Greek customs here, 0 to 3. */
@@ -1588,6 +1626,8 @@ public class IndianSettlement extends Settlement implements TradeLocation {
         this.missionary = game.update(o.getMissionary(), false);
         this.convertProgress = o.getConvertProgress();
         this.hellenisation = o.getHellenisation();
+        this.goodwill.clear();
+        this.goodwill.putAll(o.goodwill);
         this.lastTribute = o.getLastTribute();
         this.mostHated = o.getMostHated();
         this.setAlarm(o.getAlarm());
@@ -1603,6 +1643,7 @@ public class IndianSettlement extends Settlement implements TradeLocation {
     private static final String CONVERT_PROGRESS_TAG = "convertProgress";
     private static final String LAST_TRIBUTE_TAG = "lastTribute";
     private static final String HELLENISATION_TAG = "hellenisation";
+    private static final String GOODWILL_TAG = "goodwill";
     private static final String LEVEL_TAG = "level";
     private static final String MISSIONARY_TAG = "missionary";
     private static final String MOST_HATED_TAG = "mostHated";
@@ -1632,6 +1673,15 @@ public class IndianSettlement extends Settlement implements TradeLocation {
 
         if (hellenisation != 0.0) {
             xw.writeAttribute(HELLENISATION_TAG, String.valueOf(hellenisation));
+        }
+
+        if (!goodwill.isEmpty()) {
+            final StringBuilder sb = new StringBuilder();
+            for (java.util.Map.Entry<String, Double> e : goodwill.entrySet()) {
+                if (sb.length() > 0) sb.append(';');
+                sb.append(e.getKey()).append('=').append(e.getValue());
+            }
+            xw.writeAttribute(GOODWILL_TAG, sb.toString());
         }
 
         if (full) { // Server internal fields only
@@ -1742,6 +1792,16 @@ public class IndianSettlement extends Settlement implements TradeLocation {
 
         hellenisation = Double.parseDouble(
             xr.getAttribute(HELLENISATION_TAG, "0"));
+
+        goodwill.clear();
+        final String owed = xr.getAttribute(GOODWILL_TAG, "");
+        for (String part : owed.split(";")) {
+            final int eq = part.lastIndexOf('=');
+            if (eq > 0) {
+                goodwill.put(part.substring(0, eq),
+                             Double.parseDouble(part.substring(eq + 1)));
+            }
+        }
 
         convertProgress = xr.getAttribute(CONVERT_PROGRESS_TAG, 0);
 

@@ -50,6 +50,10 @@ public final class Situation {
     public double backing = 1.0;
     /** True if a friendly, partly hellenised neighbour could send envoys. */
     public boolean envoys;
+    /** True if a frightened neighbour could be made to pay tribute. */
+    public boolean tributary;
+    /** True if a resentful neighbour could make demands of the polis. */
+    public boolean demander;
 
 
     public double anger(Stratum s) {

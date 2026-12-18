@@ -77,6 +77,7 @@ import net.sf.freecol.common.model.Nameable;
 import net.sf.freecol.common.model.Nation;
 import net.sf.freecol.common.model.NationSummary;
 import net.sf.freecol.common.model.NativeTrade;
+import net.sf.freecol.common.model.pop.Goodwill;
 import net.sf.freecol.common.model.NativeTradeItem;
 import net.sf.freecol.common.model.NativeTrade.NativeTradeAction;
 import net.sf.freecol.common.model.Player;
@@ -413,8 +414,12 @@ public final class InGameController extends Controller {
         unit.csVisit((ServerPlayer)owner, sis, 0, cs);
         GoodsLocation.moveGoods(sis, goods.getType(), goods.getAmount(), unit);
         cs.add(See.perhaps(), unit);
-        sis.getOwner().modifyGold(price);
-        owner.modifyGold(-price);
+        if (owner.isMonetary()) {
+            sis.getOwner().modifyGold(price);
+            owner.modifyGold(-price);
+        } else {
+            sis.addGoodwill(owner, -price); // Spend the favour owed
+        }
         sis.csModifyAlarm(owner, alarmBonus, true, cs);
         sis.updateWantedGoods();
         final Tile tile = sis.getTile();
@@ -445,8 +450,12 @@ public final class InGameController extends Controller {
         unit.csVisit((ServerPlayer)owner, sis, 0, cs);
         GoodsLocation.moveGoods(unit, goods.getType(), goods.getAmount(), sis);
         cs.add(See.perhaps(), unit);
-        sis.getOwner().modifyGold(-price);
-        owner.modifyGold(price);
+        if (owner.isMonetary()) {
+            sis.getOwner().modifyGold(-price);
+            owner.modifyGold(price);
+        } else {
+            sis.addGoodwill(owner, price); // They owe a return
+        }
         sis.csModifyAlarm(owner, alarmBonus, true, cs);
         sis.updateWantedGoods();
         final Tile tile = sis.getTile();
@@ -479,6 +488,9 @@ public final class InGameController extends Controller {
         unit.csVisit((ServerPlayer)owner, sis, 0, cs);
         GoodsLocation.moveGoods(unit, goods.getType(), goods.getAmount(), sis);
         cs.add(See.perhaps(), unit);
+        if (!owner.isMonetary()) {
+            sis.addGoodwill(owner, price * Goodwill.GIFT_FACTOR);
+        }
         sis.csModifyAlarm(owner, alarmBonus, true, cs);
         sis.updateWantedGoods();
         final Tile tile = sis.getTile();
@@ -3171,7 +3183,7 @@ public final class InGameController extends Controller {
                             item.goodsMatcher()) == null) {
                 return serverPlayer.clientError("Item missing for "
                     + action + ": " + nt);
-            } else if (!serverPlayer.checkGold(item.getPrice())) {
+            } else if (!is.canAfford(serverPlayer, item.getPrice())) {
                 return serverPlayer.clientError("Player can not afford item: "
                     + nt);
             }
