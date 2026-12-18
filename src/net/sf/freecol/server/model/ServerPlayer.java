@@ -4001,7 +4001,11 @@ outer:  for (Effect effect : effects) {
     void csArmyLosses(Unit unit, double share, ChangeSet cs) {
         final Army army = unit.getArmy();
         final ServerPlayer owner = (ServerPlayer)unit.getOwner();
+        final java.util.Map<String, Double> alliesBefore
+            = new java.util.HashMap<>(army.getAllies());
         final java.util.Map<Stratum, Double> dead = army.takeLosses(share);
+        alliesBefore.forEach((id, n) -> PolisImperium.csAlliedDead(owner, id,
+            n - army.getAllies().getOrDefault(id, 0.0), cs));
         final Colony home = getGame().getFreeColGameObject(army.getHomeId(),
                                                            Colony.class);
         final double fallen = dead.values().stream()

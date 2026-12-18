@@ -521,6 +521,53 @@ public class ColonyPopulationTest extends FreeColTestCase {
                                               PolisPolitics.Role.DEMANDER));
     }
 
+    public void testClientsSendWarriorsToWars() {
+        Colony colony = found("apoikia");
+        ServerTestHelper.newTurn();
+        ServerPlayer player = humanPolis(colony);
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        Player enemy = null;
+        for (Player p : colony.getGame().getLiveEuropeanPlayerList()) {
+            if (p != player) enemy = p;
+        }
+        final Community c = colony.getCommunity();
+        final java.util.Map<Stratum, Double> men = c.draft(true);
+        assertTrue(men.values().stream().mapToDouble(Double::doubleValue).sum()
+                   >= net.sf.freecol.common.model.pop.Army.MINIMUM);
+        final int braves = camp.getOwnedUnitList().size();
+        assertTrue(braves >= 2);
+
+        // A client in peacetime sends nobody
+        camp.setGoodwill(player, 200.0);
+        assertTrue(PolisImperium.csAuxiliaries(player, colony, new ChangeSet())
+                   .isEmpty());
+
+        setWar(player, enemy, Stance.WAR);
+        camp.setGoodwill(player, 20.0);
+        assertTrue("A mere friend sends nobody",
+            PolisImperium.csAuxiliaries(player, colony, new ChangeSet())
+                .isEmpty());
+        camp.setGoodwill(player, 200.0);
+        ServerTestHelper.getServer().getInGameController()
+            .raiseArmy(player, colony, men);
+        final Unit army = armyOf(colony);
+        assertNotNull(army);
+        assertEquals(1, army.getArmy().getAllies().size());
+        assertEquals(60.0 * (braves / 2),
+                     army.getArmy().getAlliedSize(), 1e-9);
+        assertEquals("The favour is spent", 175.0, camp.getGoodwill(player), 1e-9);
+        assertTrue(army.getArmy().getOffence()
+            > net.sf.freecol.common.model.pop.Army.offenceOf(
+                army.getArmy().getMen()));
+        assertTrue("Already out", PolisImperium.csAuxiliaries(player, colony,
+            new ChangeSet()).isEmpty());
+
+        player.csArmyLosses(army, 0.9, new ChangeSet());
+        assertTrue("Their dead are dead",
+            camp.getOwnedUnitList().size() < braves);
+        assertTrue("Never the last", camp.getOwnedUnitList().size() >= 1);
+    }
+
     public void testChoosingWhatToStudy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();

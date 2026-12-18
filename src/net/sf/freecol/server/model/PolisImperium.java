@@ -100,4 +100,94 @@ public final class PolisImperium {
                 .addAmount("%clients%", clients));
         }
     }
+
+    /** Warriors a brave stands for. */
+    static final double WARRIORS_PER_BRAVE = 60.0;
+    /** Favour spent each time a client sends its warriors. */
+    static final double FAVOUR_SPENT = 25.0;
+    /** The reach of a call to arms, in tiles. */
+    static final int CALL_RANGE = 10;
+
+    /** @return True if the polis is at war with someone other than a nation. */
+    private static boolean atWarWithOthers(ServerPlayer polis, Player not) {
+        for (Player p : polis.getGame().getLiveEuropeanPlayerList()) {
+            if (p != polis && polis.getStance(p) == net.sf.freecol.common.model.Stance.WAR) return true;
+        }
+        for (Player p : polis.getGame().getLiveNativePlayerList()) {
+            if (p != not && polis.getStance(p) == net.sf.freecol.common.model.Stance.WAR) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Client settlements send warriors to an army raised in wartime.  Each
+     * sends half its braves, once at a time, and spends some of the favour
+     * it is owed.
+     *
+     * @param polis The polis raising an army.
+     * @param colony Where it is raised.
+     * @param cs A {@code ChangeSet} to update.
+     * @return The warriors sent, by settlement identifier.
+     */
+    public static java.util.Map<String, Double> csAuxiliaries(
+            ServerPlayer polis, Colony colony, ChangeSet cs) {
+        final java.util.Map<String, Double> sent = new java.util.LinkedHashMap<>();
+        final java.util.Set<String> out = new java.util.HashSet<>();
+        for (net.sf.freecol.common.model.Unit u : polis.getUnitSet()) {
+            if (u.getArmy() != null) out.addAll(u.getArmy().getAllies().keySet());
+        }
+        for (Player nation : polis.getGame().getLiveNativePlayerList()) {
+            if (polis.getStance(nation) == net.sf.freecol.common.model.Stance.WAR
+                || !atWarWithOthers(polis, nation)) continue;
+            for (IndianSettlement s : nation.getIndianSettlementList()) {
+                final Tension alarm = s.getAlarm(polis);
+                if (alarm == null || out.contains(s.getId())
+                    || !Goodwill.isClient(s.getGoodwill(polis))
+                    || s.getTile().getDistanceTo(colony.getTile()) > CALL_RANGE
+                    || alarm.getLevel().ordinal()
+                        >= Tension.Level.ANGRY.ordinal()) continue;
+                final int braves = s.getOwnedUnitList().size();
+                final int lent = braves / 2;
+                if (lent < 1) continue;
+                final double men = lent * WARRIORS_PER_BRAVE;
+                sent.put(s.getId(), men);
+                s.addGoodwill(polis, -FAVOUR_SPENT);
+                cs.add(See.perhaps(), s);
+                cs.addMessage(polis, new ModelMessage(
+                    MessageType.FOREIGN_DIPLOMACY,
+                    "model.imperium.auxiliaries", s)
+                    .addName("%settlement%", s.getName())
+                    .addStringTemplate("%nation%", nation.getNationLabel())
+                    .addAmount("%men%", (int)men));
+            }
+        }
+        return sent;
+    }
+
+    /**
+     * Allied warriors fell: braves of their settlement are lost, though
+     * never the last of them.
+     *
+     * @param polis The polis whose army it was.
+     * @param settlementId The settlement the warriors came from.
+     * @param fallen The number of warriors who died.
+     * @param cs A {@code ChangeSet} to update.
+     */
+    static void csAlliedDead(ServerPlayer polis, String settlementId,
+                             double fallen, ChangeSet cs) {
+        final IndianSettlement s = polis.getGame()
+            .getFreeColGameObject(settlementId, IndianSettlement.class);
+        if (s == null || s.isDisposed()) return;
+        int lose = (int)Math.round(fallen / WARRIORS_PER_BRAVE);
+        final java.util.List<net.sf.freecol.common.model.Unit> braves
+            = new java.util.ArrayList<>(s.getOwnedUnitList());
+        while (lose > 0 && braves.size() > 1) {
+            final net.sf.freecol.common.model.Unit brave
+                = braves.remove(braves.size() - 1);
+            ((ServerUnit)brave).csRemove(See.perhaps().always(polis),
+                                         brave.getLocation(), cs);
+            lose--;
+        }
+        cs.add(See.perhaps(), s);
+    }
 }

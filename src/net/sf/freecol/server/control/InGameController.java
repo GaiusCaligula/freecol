@@ -138,6 +138,7 @@ import net.sf.freecol.server.model.LootSession;
 import net.sf.freecol.server.model.MonarchSession;
 import net.sf.freecol.server.model.NativeDemandSession;
 import net.sf.freecol.server.model.NativeTradeSession;
+import net.sf.freecol.server.model.PolisImperium;
 import net.sf.freecol.server.model.ServerColony;
 import net.sf.freecol.server.model.ServerEurope;
 import net.sf.freecol.server.model.ServerGame;
@@ -1953,10 +1954,11 @@ public final class InGameController extends Controller {
         final Tile tile = colony.getTile();
         final ServerUnit unit = new ServerUnit(getGame(), tile, serverPlayer,
                                                type);
-        unit.setArmy(new Army(colony.getId(), raised));
+        final ChangeSet cs = new ChangeSet();
+        unit.setArmy(new Army(colony.getId(), raised,
+            PolisImperium.csAuxiliaries(serverPlayer, colony, cs)));
         unit.setMovesLeft(0);
 
-        final ChangeSet cs = new ChangeSet();
         cs.add(See.perhaps(), tile);
         cs.add(See.only(serverPlayer), colony);
         getGame().sendToOthers(serverPlayer, cs);
