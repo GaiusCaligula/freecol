@@ -521,7 +521,7 @@ public class ColonyPopulationTest extends FreeColTestCase {
                                               PolisPolitics.Role.DEMANDER));
     }
 
-    public void testClientsSendWarriorsToWars() {
+    public void testClientTribesRaiseArmiesOfTheirOwn() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();
         ServerPlayer player = humanPolis(colony);
@@ -530,42 +530,41 @@ public class ColonyPopulationTest extends FreeColTestCase {
         for (Player p : colony.getGame().getLiveEuropeanPlayerList()) {
             if (p != player) enemy = p;
         }
-        final Community c = colony.getCommunity();
-        final java.util.Map<Stratum, Double> men = c.draft(true);
-        assertTrue(men.values().stream().mapToDouble(Double::doubleValue).sum()
-                   >= net.sf.freecol.common.model.pop.Army.MINIMUM);
         final int braves = camp.getOwnedUnitList().size();
         assertTrue(braves >= 2);
-
-        // A client in peacetime sends nobody
         camp.setGoodwill(player, 200.0);
-        assertTrue(PolisImperium.csAuxiliaries(player, colony, new ChangeSet())
-                   .isEmpty());
-
+        assertNotNull("No war to fight",
+            PolisImperium.whyNotCall(player, colony, camp));
         setWar(player, enemy, Stance.WAR);
         camp.setGoodwill(player, 20.0);
-        assertTrue("A mere friend sends nobody",
-            PolisImperium.csAuxiliaries(player, colony, new ChangeSet())
-                .isEmpty());
+        assertEquals("not a client",
+                     PolisImperium.whyNotCall(player, colony, camp));
         camp.setGoodwill(player, 200.0);
-        ServerTestHelper.getServer().getInGameController()
-            .raiseArmy(player, colony, men);
-        final Unit army = armyOf(colony);
-        assertNotNull(army);
-        assertEquals(1, army.getArmy().getAllies().size());
-        assertEquals(60.0 * (braves / 2),
-                     army.getArmy().getAlliedSize(), 1e-9);
-        assertEquals("The favour is spent", 175.0, camp.getGoodwill(player), 1e-9);
-        assertTrue(army.getArmy().getOffence()
-            > net.sf.freecol.common.model.pop.Army.offenceOf(
-                army.getArmy().getMen()));
-        assertTrue("Already out", PolisImperium.csAuxiliaries(player, colony,
-            new ChangeSet()).isEmpty());
+        assertNull(PolisImperium.whyNotCall(player, colony, camp));
 
-        player.csArmyLosses(army, 0.9, new ChangeSet());
-        assertTrue("Their dead are dead",
-            camp.getOwnedUnitList().size() < braves);
-        assertTrue("Never the last", camp.getOwnedUnitList().size() >= 1);
+        ServerTestHelper.getServer().getInGameController()
+            .callWarriors(player, colony, camp);
+        final Unit army = armyOf(colony);
+        assertNotNull("An army of their own", army);
+        assertTrue(army.getArmy().isTribal());
+        final int lent = braves / 2;
+        assertEquals(braves - lent, camp.getOwnedUnitList().size());
+        assertEquals(60.0 * lent, army.getArmy().getWarriors(), 1e-9);
+        assertEquals("The favour is spent", 175.0,
+                     camp.getGoodwill(player), 1e-9);
+        assertTrue(army.getArmy().getOffence() > 0.0);
+        assertEquals("Only one at a time", "already called",
+                     PolisImperium.whyNotCall(player, colony, camp));
+
+        // A battle costs them men, and they come home with what is left
+        player.csArmyLosses(army, 0.5, new ChangeSet());
+        assertEquals(30.0 * lent, army.getArmy().getWarriors(), 1e-9);
+        ServerTestHelper.getServer().getInGameController()
+            .disbandUnit(player, army);
+        assertNull(armyOf(colony));
+        final int home = camp.getOwnedUnitList().size();
+        assertTrue("Survivors rejoin", home > braves - lent);
+        assertTrue("The dead stay dead", home <= braves);
     }
 
     public void testChoosingWhatToStudy() {

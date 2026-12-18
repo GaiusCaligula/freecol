@@ -101,93 +101,132 @@ public final class PolisImperium {
         }
     }
 
-    /** Warriors a brave stands for. */
-    static final double WARRIORS_PER_BRAVE = 60.0;
     /** Favour spent each time a client sends its warriors. */
     static final double FAVOUR_SPENT = 25.0;
     /** The reach of a call to arms, in tiles. */
-    static final int CALL_RANGE = 10;
+    public static final int CALL_RANGE = Goodwill.CALL_RANGE;
 
-    /** @return True if the polis is at war with someone other than a nation. */
     private static boolean atWarWithOthers(ServerPlayer polis, Player not) {
         for (Player p : polis.getGame().getLiveEuropeanPlayerList()) {
-            if (p != polis && polis.getStance(p) == net.sf.freecol.common.model.Stance.WAR) return true;
+            if (p != polis && polis.getStance(p)
+                == net.sf.freecol.common.model.Stance.WAR) return true;
         }
         for (Player p : polis.getGame().getLiveNativePlayerList()) {
-            if (p != not && polis.getStance(p) == net.sf.freecol.common.model.Stance.WAR) return true;
+            if (p != not && polis.getStance(p)
+                == net.sf.freecol.common.model.Stance.WAR) return true;
         }
         return false;
     }
 
-    /**
-     * Client settlements send warriors to an army raised in wartime.  Each
-     * sends half its braves, once at a time, and spends some of the favour
-     * it is owed.
-     *
-     * @param polis The polis raising an army.
-     * @param colony Where it is raised.
-     * @param cs A {@code ChangeSet} to update.
-     * @return The warriors sent, by settlement identifier.
-     */
-    public static java.util.Map<String, Double> csAuxiliaries(
-            ServerPlayer polis, Colony colony, ChangeSet cs) {
-        final java.util.Map<String, Double> sent = new java.util.LinkedHashMap<>();
-        final java.util.Set<String> out = new java.util.HashSet<>();
+    /** @return True if a tribal army from the settlement is already out. */
+    public static boolean isOut(ServerPlayer polis, IndianSettlement s) {
         for (net.sf.freecol.common.model.Unit u : polis.getUnitSet()) {
-            if (u.getArmy() != null) out.addAll(u.getArmy().getAllies().keySet());
+            if (!u.isDisposed() && u.getArmy() != null
+                && u.getArmy().isTribal()
+                && s.getId().equals(u.getArmy().getHomeId())) return true;
         }
-        for (Player nation : polis.getGame().getLiveNativePlayerList()) {
-            if (polis.getStance(nation) == net.sf.freecol.common.model.Stance.WAR
-                || !atWarWithOthers(polis, nation)) continue;
-            for (IndianSettlement s : nation.getIndianSettlementList()) {
-                final Tension alarm = s.getAlarm(polis);
-                if (alarm == null || out.contains(s.getId())
-                    || !Goodwill.isClient(s.getGoodwill(polis))
-                    || s.getTile().getDistanceTo(colony.getTile()) > CALL_RANGE
-                    || alarm.getLevel().ordinal()
-                        >= Tension.Level.ANGRY.ordinal()) continue;
-                final int braves = s.getOwnedUnitList().size();
-                final int lent = braves / 2;
-                if (lent < 1) continue;
-                final double men = lent * WARRIORS_PER_BRAVE;
-                sent.put(s.getId(), men);
-                s.addGoodwill(polis, -FAVOUR_SPENT);
-                cs.add(See.perhaps(), s);
-                cs.addMessage(polis, new ModelMessage(
-                    MessageType.FOREIGN_DIPLOMACY,
-                    "model.imperium.auxiliaries", s)
-                    .addName("%settlement%", s.getName())
-                    .addStringTemplate("%nation%", nation.getNationLabel())
-                    .addAmount("%men%", (int)men));
-            }
-        }
-        return sent;
+        return false;
+    }
+
+    /** @return The braves a client would send: half of them. */
+    public static int lent(IndianSettlement s) {
+        return s.getOwnedUnitList().size() / 2;
     }
 
     /**
-     * Allied warriors fell: braves of their settlement are lost, though
-     * never the last of them.
+     * Can a client settlement be called to arms from a colony?
      *
-     * @param polis The polis whose army it was.
-     * @param settlementId The settlement the warriors came from.
-     * @param fallen The number of warriors who died.
-     * @param cs A {@code ChangeSet} to update.
+     * @param polis The polis.
+     * @param colony The colony the warriors would muster at.
+     * @param s The settlement.
+     * @return Null if it can, otherwise the reason it can not.
      */
-    static void csAlliedDead(ServerPlayer polis, String settlementId,
-                             double fallen, ChangeSet cs) {
-        final IndianSettlement s = polis.getGame()
-            .getFreeColGameObject(settlementId, IndianSettlement.class);
-        if (s == null || s.isDisposed()) return;
-        int lose = (int)Math.round(fallen / WARRIORS_PER_BRAVE);
+    public static String whyNotCall(ServerPlayer polis, Colony colony,
+                                    IndianSettlement s) {
+        final Tension alarm = s.getAlarm(polis);
+        if (alarm == null) return "unknown settlement";
+        if (!Goodwill.isClient(s.getGoodwill(polis))) return "not a client";
+        if (polis.getStance(s.getOwner())
+            == net.sf.freecol.common.model.Stance.WAR
+            || !atWarWithOthers(polis, s.getOwner())) return "no war to fight";
+        if (alarm.getLevel().ordinal() >= Tension.Level.ANGRY.ordinal()) {
+            return "hostile";
+        }
+        if (s.getTile().getDistanceTo(colony.getTile()) > CALL_RANGE) {
+            return "too far";
+        }
+        if (isOut(polis, s)) return "already called";
+        if (lent(s) < 1) return "too few braves";
+        return null;
+    }
+
+    /**
+     * A client tribe musters its own army: half its braves leave the
+     * settlement and gather at the colony, and the favour owed is spent.
+     * They return when the army is disbanded.
+     *
+     * @param polis The polis.
+     * @param colony Where they gather.
+     * @param s The client settlement.
+     * @param cs A {@code ChangeSet} to update.
+     * @return The army unit, or null if the call is refused.
+     */
+    public static ServerUnit csCall(ServerPlayer polis, Colony colony,
+                                    IndianSettlement s, ChangeSet cs) {
+        if (whyNotCall(polis, colony, s) != null) return null;
+        final net.sf.freecol.common.model.UnitType type = polis.getGame()
+            .getSpecification().getUnitType("model.unit.levyArmy");
+        if (type == null) return null;
+        final int lent = lent(s);
         final java.util.List<net.sf.freecol.common.model.Unit> braves
             = new java.util.ArrayList<>(s.getOwnedUnitList());
-        while (lose > 0 && braves.size() > 1) {
-            final net.sf.freecol.common.model.Unit brave
-                = braves.remove(braves.size() - 1);
+        for (int i = 0; i < lent; i++) {
+            final net.sf.freecol.common.model.Unit brave = braves.get(i);
             ((ServerUnit)brave).csRemove(See.perhaps().always(polis),
                                          brave.getLocation(), cs);
-            lose--;
         }
+        s.addGoodwill(polis, -FAVOUR_SPENT);
+        final ServerUnit unit = new ServerUnit(polis.getGame(),
+            colony.getTile(), polis, type);
+        unit.setArmy(net.sf.freecol.common.model.pop.Army.tribal(s.getId(),
+            lent, lent * net.sf.freecol.common.model.pop.Army.WARRIORS_PER_BRAVE));
+        unit.setMovesLeft(0);
+        cs.add(See.perhaps(), colony.getTile());
         cs.add(See.perhaps(), s);
+        cs.addMessage(polis, new ModelMessage(MessageType.FOREIGN_DIPLOMACY,
+            "model.imperium.called", s)
+            .addName("%settlement%", s.getName())
+            .addStringTemplate("%nation%", s.getOwner().getNationLabel())
+            .addAmount("%men%", (int)Math.round(unit.getArmy().getWarriors())));
+        return unit;
+    }
+
+    /**
+     * A tribal army is disbanded, or broken: the warriors who are left go
+     * home and rejoin their settlement as braves.
+     *
+     * @param polis The polis whose army it was.
+     * @param army The army.
+     * @param cs A {@code ChangeSet} to update.
+     */
+    public static void csReturn(ServerPlayer polis,
+            net.sf.freecol.common.model.pop.Army army, ChangeSet cs) {
+        if (army == null || !army.isTribal()) return;
+        final IndianSettlement s = polis.getGame()
+            .getFreeColGameObject(army.getHomeId(), IndianSettlement.class);
+        if (s == null || s.isDisposed()) return;
+        final int home = Math.min(army.getBraves(), (int)Math.round(
+            army.getWarriors()
+            / net.sf.freecol.common.model.pop.Army.WARRIORS_PER_BRAVE));
+        final int room = Math.max(0, s.getType().getMaximumSize() + 1
+                                     - s.getOwnedUnitList().size());
+        final int back = Math.min(home, room);
+        if (back > 0) ((ServerIndianSettlement)s).addUnits(back);
+        cs.add(See.perhaps(), s);
+        cs.addMessage(polis, new ModelMessage(MessageType.FOREIGN_DIPLOMACY,
+            "model.imperium.returned", s)
+            .addName("%settlement%", s.getName())
+            .addAmount("%back%", back)
+            .addAmount("%lost%", army.getBraves() - back));
     }
 }

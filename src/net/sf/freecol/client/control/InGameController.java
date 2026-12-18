@@ -59,6 +59,7 @@ import net.sf.freecol.common.debug.FreeColDebugger;
 import net.sf.freecol.common.i18n.Messages;
 import net.sf.freecol.common.i18n.NameCache;
 import net.sf.freecol.common.io.FreeColDirectories;
+import net.sf.freecol.common.networking.CallWarriorsMessage;
 import net.sf.freecol.common.networking.RaiseArmyMessage;
 import net.sf.freecol.common.networking.SetColonyPolicyMessage;
 import net.sf.freecol.common.networking.AnswerAffairMessage;
@@ -2709,6 +2710,15 @@ public final class InGameController extends FreeColClientHolder {
      */
     public boolean raiseArmy(RaiseArmyMessage message) {
         final boolean ret = requireOurTurn() && askServer().raiseArmy(message);
+        if (ret) updateGUI(null, false);
+        return ret;
+    }
+
+    /**
+     * Calls the warriors of a client tribe to a colony.
+     */
+    public boolean callWarriors(CallWarriorsMessage message) {
+        final boolean ret = requireOurTurn() && askServer().callWarriors(message);
         if (ret) updateGUI(null, false);
         return ret;
     }

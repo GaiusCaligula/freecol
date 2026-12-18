@@ -237,6 +237,4 @@ Under the Apoikia rules there is no coined money until the **Coinage** tech (Sea
 
 The Splendour and neighbours report shows the favour owed each way and the number of clients for each people.
 
-- **Client warriors.** When you raise an army while at war (with anyone other than the client's own people), each client within 10 tiles that is not already fighting for you and is not hostile sends half its braves as auxiliaries, 60 warriors per brave, and spends 25 points of favour. They add attack (0.9 each) and defence (0.8 each) to the army, count for nothing towards the minimum of 100 citizens, and share its losses. Warriors who fall are braves lost to their settlement (never the last one), so a client that is used hard is bled and, with its favour spent, soon stops being a client.
-
-Not yet done: buying land from natives is still priced in gold, and computer players do not trade or gift to natives.
+Not yet done: clients do not yet send warriors to your wars, buying land from natives is still priced in gold, and computer players do not trade or gift to natives.

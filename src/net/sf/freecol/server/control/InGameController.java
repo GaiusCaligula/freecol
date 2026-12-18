@@ -1954,13 +1954,33 @@ public final class InGameController extends Controller {
         final Tile tile = colony.getTile();
         final ServerUnit unit = new ServerUnit(getGame(), tile, serverPlayer,
                                                type);
-        final ChangeSet cs = new ChangeSet();
-        unit.setArmy(new Army(colony.getId(), raised,
-            PolisImperium.csAuxiliaries(serverPlayer, colony, cs)));
+        unit.setArmy(new Army(colony.getId(), raised));
         unit.setMovesLeft(0);
 
+        final ChangeSet cs = new ChangeSet();
         cs.add(See.perhaps(), tile);
         cs.add(See.only(serverPlayer), colony);
+        getGame().sendToOthers(serverPlayer, cs);
+        return cs;
+    }
+
+    /**
+     * Call up the warriors of a client tribe to an army at a colony.
+     *
+     * @param serverPlayer The polis giving the call.
+     * @param colony The {@code Colony} where they gather.
+     * @param settlement The client {@code IndianSettlement}.
+     * @return A {@code ChangeSet} encapsulating this action.
+     */
+    public ChangeSet callWarriors(ServerPlayer serverPlayer, Colony colony,
+                                  IndianSettlement settlement) {
+        final String why = PolisImperium.whyNotCall(serverPlayer, colony,
+                                                    settlement);
+        if (why != null) {
+            return serverPlayer.clientError("Can not call warriors: " + why);
+        }
+        final ChangeSet cs = new ChangeSet();
+        PolisImperium.csCall(serverPlayer, colony, settlement, cs);
         getGame().sendToOthers(serverPlayer, cs);
         return cs;
     }
@@ -1984,7 +2004,8 @@ public final class InGameController extends Controller {
         serverPlayer.invalidateCanSeeTiles();//+vis(serverPlayer)
 
         // The men of a disbanded army go home.
-        if (army != null) {
+        PolisImperium.csReturn(serverPlayer, army, cs);
+        if (army != null && !army.isTribal()) {
             final Colony home = getGame()
                 .getFreeColGameObject(army.getHomeId(), Colony.class);
             if (home != null && home.getOwner() == serverPlayer

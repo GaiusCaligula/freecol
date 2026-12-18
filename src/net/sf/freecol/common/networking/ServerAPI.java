@@ -244,6 +244,13 @@ public abstract class ServerAPI {
     }
 
     /**
+     * Server query-response to call the warriors of a client tribe.
+     */
+    public boolean callWarriors(CallWarriorsMessage message) {
+        return ask(message);
+    }
+
+    /**
      * Server query-response for assigning a teacher.
      *
      * @param student The student {@code Unit}.

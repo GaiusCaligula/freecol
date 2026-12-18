@@ -2582,6 +2582,16 @@ public class EuropeanAIPlayer extends MissionAIPlayer {
                 }
             }
         }
+        // Tribal armies of clients stay while the war lasts, then go home
+        if (!atWar) {
+            for (Unit u : transform(player.getUnitSet(),
+                    u -> u.getArmy() != null && u.getArmy().isTribal())) {
+                if (askServer().disbandUnit(u)) {
+                    lb.add("\n  Tribal army sent home");
+                    changed = true;
+                }
+            }
+        }
         if (changed) clearAIUnits();
     }
 

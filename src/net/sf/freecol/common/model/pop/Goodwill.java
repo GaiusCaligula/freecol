@@ -45,6 +45,8 @@ public final class Goodwill {
     public static final double CLIENT_LINE = 80.0;
     /** A polis owing this much (negative) is resented. */
     public static final double RESENTMENT_LINE = -30.0;
+    /** How far from a colony a client can be called to arms, in tiles. */
+    public static final int CALL_RANGE = 10;
     /** Alarm added each season by an unpaid debt. */
     public static final int RESENTMENT = 3;
 

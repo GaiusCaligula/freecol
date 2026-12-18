@@ -327,7 +327,57 @@ final class SocietyPanel extends JPanel {
                 }
             });
         show.run();
+        addClients(panel);
         return panel;
+    }
+
+    /** Client tribes that could send their warriors to this colony. */
+    private void addClients(JPanel panel) {
+        final net.sf.freecol.common.model.Player me = colony.getOwner();
+        final java.util.Set<String> out = new java.util.HashSet<>();
+        for (net.sf.freecol.common.model.Unit u : me.getUnitSet()) {
+            if (u.getArmy() != null && u.getArmy().isTribal()) {
+                out.add(u.getArmy().getHomeId());
+            }
+        }
+        boolean any = false;
+        for (net.sf.freecol.common.model.Player nation
+                 : colony.getGame().getLiveNativePlayerList()) {
+            for (net.sf.freecol.common.model.IndianSettlement s
+                     : nation.getIndianSettlementList()) {
+                if (s.getAlarm(me) == null
+                    || !net.sf.freecol.common.model.pop.Goodwill
+                        .isClient(s.getGoodwill(me))
+                    || s.getTile().getDistanceTo(colony.getTile())
+                        > net.sf.freecol.common.model.pop.Goodwill.CALL_RANGE) {
+                    continue;
+                }
+                if (!any) {
+                    panel.add(bold(StringTemplate.key("colonyPanel.army.clients")),
+                              "span, gaptop 12");
+                    panel.add(new JLabel("<html><body width='480'>"
+                        + Messages.message("colonyPanel.army.clients.hint")),
+                        "span");
+                    any = true;
+                }
+                panel.add(label(StringTemplate
+                    .template("colonyPanel.army.client")
+                    .addName("%settlement%", s.getName())
+                    .addStringTemplate("%nation%", nation.getNationLabel())
+                    .addName("%favour%", whole(s.getGoodwill(me)))), "span 3");
+                final JButton call = Utility.localizedButton(
+                    "colonyPanel.army.call");
+                call.setEnabled(!out.contains(s.getId()));
+                call.addActionListener(ae -> {
+                        if (freeColClient.getInGameController().callWarriors(
+                                new net.sf.freecol.common.networking
+                                    .CallWarriorsMessage(colony, s))) {
+                            SwingUtilities.invokeLater(whenRaised);
+                        }
+                    });
+                panel.add(call, "span 2");
+            }
+        }
     }
 
     private static Map<Stratum, Double> chosen(Map<Stratum, JSlider> sliders) {
