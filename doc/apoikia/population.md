@@ -237,4 +237,6 @@ Under the Apoikia rules there is no coined money until the **Coinage** tech (Sea
 
 The Splendour and neighbours report shows the favour owed each way and the number of clients for each people.
 
-Not yet done: clients do not yet send warriors to your wars, buying land from natives is still priced in gold, and computer players do not trade or gift to natives.
+- **Client armies.** While you are at war (with anyone other than the client's own people), a client tribe within 10 tiles that is not hostile can be called to arms from the Army page of a colony (Client tribes, Call warriors). Half its braves leave the village, 60 warriors to each brave, and gather at the colony as an army of their own; the call costs 25 points of favour. The braves count as away from the village while the army stands. A tribal army has attack 0.9 and defence 0.8 per warrior, may be as small as 30 warriors, and takes losses like any army. When it is disbanded, or broken, the warriors who are left rejoin their village as braves (up to the village's size), and those who fell are lost to it. Computer polises send their tribal armies home when the war ends.
+
+Not yet done: buying land from natives is still priced in gold, and computer players do not trade or gift to natives.
