@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.EnumMap;
 import java.util.ArrayList;
 import net.sf.freecol.common.model.Colony;
+import net.sf.freecol.common.model.pop.Situation;
+import net.sf.freecol.common.model.pop.Regime;
+import net.sf.freecol.common.model.pop.Affair;
 import net.sf.freecol.common.model.SimpleCombatModel;
 import net.sf.freecol.common.model.Tension;
 import net.sf.freecol.common.model.IndianSettlement;
@@ -211,6 +214,103 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertTrue("Iron plough learned", player.getTechs().contains(plough));
         assertNull("Nothing chosen next", player.getResearching());
         assertTrue("Cost was taken off", player.getResearch() < 20);
+    }
+
+    private ServerPlayer humanPolis(Colony colony) {
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        player.setAI(false);
+        ServerTestHelper.newTurn();
+        return player;
+    }
+
+    public void testAnsweringAMatterMovesTheClasses() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        final Community c = colony.getCommunity();
+        final double farmers = c.getGroup(Stratum.FARMERS).getMilitancy();
+        final double nobles = c.getGroup(Stratum.ARISTOCRATS).getMilitancy();
+        player.setPendingEvent(Affair.DEBT);
+        assertTrue(PolisPolitics.csAnswer(player, 0, new ChangeSet()));
+        assertNull("The matter is settled", player.getPendingEvent());
+        assertTrue(c.getGroup(Stratum.FARMERS).getMilitancy() < farmers);
+        assertTrue(c.getGroup(Stratum.ARISTOCRATS).getMilitancy() > nobles);
+        assertFalse("Nothing left to answer",
+            PolisPolitics.csAnswer(player, 0, new ChangeSet()));
+        player.setPendingEvent(Affair.DEBT);
+        assertFalse("No such choice",
+            PolisPolitics.csAnswer(player, 9, new ChangeSet()));
+    }
+
+    public void testALawgiverBringsWrittenLaws() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        assertFalse(player.getTechs().contains(Tech.WRITTEN_LAWS));
+        player.setPendingEvent(Affair.LAWGIVER);
+        PolisPolitics.csAnswer(player, 0, new ChangeSet());
+        assertTrue(player.getTechs().contains(Tech.WRITTEN_LAWS));
+    }
+
+    public void testReformChangesWhoIsContent() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        final Community c = colony.getCommunity();
+        assertTrue("A new polis is governed by its strongest faction",
+                   player.isGoverned());
+        player.setRegime(Regime.OLIGARCHY);
+        player.setQuiet(0);
+        assertFalse("Too soon",
+            PolisPolitics.csReform(player, Regime.DEMOCRACY, false, new ChangeSet()));
+        player.setQuiet(20);
+        final double thetes = c.getGroup(Stratum.THETES).getMilitancy();
+        final double nobles = c.getGroup(Stratum.ARISTOCRATS).getMilitancy();
+        assertTrue(PolisPolitics.csReform(player, Regime.DEMOCRACY, false,
+                                          new ChangeSet()));
+        assertEquals(Regime.DEMOCRACY, player.getRegime());
+        assertTrue(c.getGroup(Stratum.THETES).getMilitancy() < thetes);
+        assertTrue(c.getGroup(Stratum.ARISTOCRATS).getMilitancy() > nobles);
+        assertEquals(0, player.getQuiet());
+        assertFalse("Already so",
+            PolisPolitics.csReform(player, Regime.DEMOCRACY, true, new ChangeSet()));
+    }
+
+    public void testAMatterLapsesIfNobodyAnswers() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        player.setPendingEvent(Affair.ORACLE);
+        for (int i = 0; i <= Situation.PATIENCE; i++) ServerTestHelper.newTurn();
+        assertTrue("Settled by the assembly: " + player.getPendingEvent(),
+            player.getPendingEvent() != Affair.ORACLE);
+    }
+
+    public void testComputerPolisesAnswerForThemselves() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = (ServerPlayer)colony.getOwner();
+        player.setAI(true);
+        ServerTestHelper.newTurn();
+        player.setPendingEvent(Affair.DEBT);
+        ServerTestHelper.newTurn();
+        assertTrue("An AI settles it within a season",
+                   player.getPendingEvent() != Affair.DEBT);
+    }
+
+    public void testMattersAreRaisedOverTime() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        boolean raised = false;
+        for (int i = 0; i < 80 && !raised; i++) {
+            ServerTestHelper.newTurn();
+            raised = player.getPendingEvent() != null;
+        }
+        assertTrue("Something came before the assembly", raised);
+    }
+
+    public void testAStrongRulerWithNoBackingSplitsTheAssembly() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        player.setStasis(9.9);
+        player.setQuiet(10);
+        ServerTestHelper.newTurn();
+        assertEquals(Affair.CLASH, player.getPendingEvent());
     }
 
     public void testApoikiaHasNoCrownAndNoFoundingFathers() {
@@ -439,7 +539,7 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertNotNull("Spring muster", army);
         Community c = colony.getCommunity();
         for (Stratum s : Stratum.values()) {
-            assertTrue(c.getServiceShare(s) <= s.getToleratedService());
+            assertTrue(c.getServiceShare(s) <= c.getTolerated(s));
         }
         ai.manageLevies(new LogBuilder(0));
         assertSame("One army to a colony", army, armyOf(colony));

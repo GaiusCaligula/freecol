@@ -4717,6 +4717,7 @@ outer:  for (Effect effect : effects) {
         if (ColonyPopulation.isEnabled(spec) && isEuropean()
             && !getColonyList().isEmpty()) {
             PolisStanding.csNewSeason(this, random, cs);
+            PolisPolitics.csNewSeason(this, random, cs);
         }
 
         // Update stances

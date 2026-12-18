@@ -360,6 +360,71 @@ public class PopulationTest extends TestCase {
         assertEquals(10.0, s, 0.01);
     }
 
+    public void testRegimesFavourTheirOwn() {
+        assertTrue(Regime.OLIGARCHY.mood(Stratum.ARISTOCRATS) < 0);
+        assertTrue(Regime.OLIGARCHY.mood(Stratum.THETES) > 0);
+        assertTrue(Regime.TIMOCRACY.mood(Stratum.FARMERS) < 0);
+        assertTrue(Regime.DEMOCRACY.mood(Stratum.THETES) < 0);
+        assertTrue(Regime.DEMOCRACY.mood(Stratum.ARISTOCRATS) > 0);
+        assertTrue(Regime.TYRANNY.riotLine() > 0);
+        assertEquals(Regime.DEMOCRACY, Regime.of(Polis.Faction.DEMOS));
+        assertEquals(Regime.TYRANNY, Regime.of(null));
+        assertEquals(Regime.OLIGARCHY, Regime.parse("nonsense"));
+        for (Regime r : Regime.values()) {
+            assertTrue(r.trade() > 0 && r.newcomers() > 0 && r.research() > 0);
+        }
+    }
+
+    public void testAffairsAreRaisedByTheSituation() {
+        final Situation calm = new Situation();
+        assertFalse(Affair.HUNGER.isRaised(calm));
+        assertFalse(Affair.DEBT.isRaised(calm));
+        assertFalse(Affair.TYRANT.isRaised(calm));
+        assertTrue(Affair.ORACLE.isRaised(calm));
+        final Situation bad = new Situation();
+        bad.hunger = 0.3;
+        bad.anger.put(Stratum.FARMERS, 4.0);
+        bad.unrest = 4.0;
+        assertTrue(Affair.HUNGER.isRaised(bad));
+        assertTrue(Affair.DEBT.isRaised(bad));
+        assertTrue(Affair.TYRANT.isRaised(bad));
+        assertTrue(Affair.LAWGIVER.isRaised(bad));
+        bad.regime = Regime.TYRANNY;
+        assertFalse(Affair.TYRANT.isRaised(bad));
+        for (Affair a : Affair.values()) {
+            assertTrue(a.getOptionCount() >= 2);
+            assertTrue(a.getFallback() < a.getOptionCount());
+        }
+    }
+
+    public void testAssemblyChoosesSensibly() {
+        // Angry farmers: cancelling debts beats letting the law take its course
+        final Situation s = new Situation();
+        s.anger.put(Stratum.FARMERS, 5.0);
+        s.anger.put(Stratum.ARISTOCRATS, 1.0);
+        assertTrue(Affair.DEBT.score(0, s) > Affair.DEBT.score(1, s));
+        // A tyrant is wanted only when the polis is in a bad way
+        final Situation fine = new Situation();
+        assertTrue(Affair.TYRANT.score(1, fine) > Affair.TYRANT.score(0, fine));
+        final Situation broken = new Situation();
+        broken.stasis = 6.0;
+        assertTrue(Affair.TYRANT.score(0, broken) > Affair.TYRANT.score(0, fine));
+    }
+
+    public void testDiscontentBuildsWhenTheRulersAreWeak() {
+        final Situation s = new Situation();
+        s.regime = Regime.OLIGARCHY;
+        s.backing = 0.6;
+        assertTrue(s.stasisChange() < 0);
+        s.backing = 0.1;
+        assertTrue(s.stasisChange() > 1.0);
+        s.regime = Regime.TYRANNY;
+        s.unrest = 1.0;
+        assertTrue(s.stasisChange() < 0);
+        s.unrest = 8.0;
+        assertTrue(s.stasisChange() > 1.0);
+    }
+
     public void testTechsChangeTheCity() {
         final java.util.Set<Tech> none = java.util.EnumSet.noneOf(Tech.class);
         assertTrue(grainAfter(java.util.EnumSet.of(Tech.IRON_PLOUGH))

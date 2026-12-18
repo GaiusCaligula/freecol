@@ -191,3 +191,24 @@ Both are worked out each season in `PolisStanding` (server) from the rules in `S
 **Greek customs** (hellenisation, 0 to 100, level 1/2/3 at 25/50/75). A settlement that is not angry with you gains `0.15 × splendour × min(1, pressure)` a season. Level 1 makes it calmer (alarm falls faster). Level 2 gives it 40 muskets, level 3 30 horses, and its warriors fight 15% better per level (offence and defence). Trading closeness for safety: the friendlier a neighbour becomes, the more dangerous it is if it ever turns.
 
 The Splendour and neighbours report (Report menu) lists splendour by colony and, for each local people, the settlements you know, their mood, the pressure your colonies put on them and how many have taken up Greek customs.
+
+## Polis politics
+
+Every polis has a **regime**, which backs one faction of its citizens:
+
+| Regime | Backed by | Character |
+|---|---|---|
+| Oligarchy | Aristocrats | Tolerates heavy levies of the poor; research favoured |
+| Timocracy | Hoplites (farmers) | Steady, tolerant of service, good newcomers |
+| Democracy | Demos (artisans and thetes) | Best for trade and research; lowest tolerance for levies |
+| Tyranny | none (one ruler) | Higher riot line; held by force, so unrest feeds discontent |
+
+A regime shifts class moods each season, changes levy tolerance and the riot line, and multiplies trade credit, newcomers and research.
+
+**Stasis (discontent)** grows each season in which the regime's faction holds less than 35% of the power (under tyranny, when unrest is high) and slowly falls otherwise. At 7 it breaks into a forced *Clash* affair.
+
+**Affairs** are event cards with two or three options. After at least 6 quiet seasons one is raised with a 35% chance per season, weighted by the situation: Hunger, Debt, Lawgiver, Citizenship, Tyrant, Festival, Patron, Clash, Oracle. Options move class moods, grain, splendour, research, open the laws, change stasis or even the regime. If a human player does not answer within 4 seasons, the fallback option applies. Computer players answer at once with the best-scoring option.
+
+**Reform** (Report → Polis politics) changes the regime. It needs 10 quiet seasons, costs 1 splendour, resets stasis and shifts class militancy by 1.5, towards the favoured classes and away from the opposed ones.
+
+The Polis politics report opens by itself when an affair is waiting. Old saves lack these fields and start with the regime of their strongest faction.

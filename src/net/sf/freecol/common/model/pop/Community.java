@@ -130,6 +130,9 @@ public class Community {
     /** How splendid the polis looks, which draws newcomers. */
     private double splendour = 0.0;
 
+    /** How the polis is governed. */
+    private Regime regime = Regime.OLIGARCHY;
+
     /** Research points that each level of academy makes in a season. */
     private static final double[] RESEARCH = { 0.0, 2.0, 4.0, 8.0 };
 
@@ -238,6 +241,10 @@ public class Community {
         return level;
     }
 
+    public void setRegime(Regime regime) {
+        this.regime = regime;
+    }
+
     public void setSplendour(double splendour) {
         this.splendour = splendour;
     }
@@ -253,7 +260,8 @@ public class Community {
 
     /** @return The share of a class that will serve without resentment. */
     public double getTolerated(Stratum s) {
-        return s.getToleratedService() + tech(Tech.Effect.TOLERANCE);
+        return s.getToleratedService() + tech(Tech.Effect.TOLERANCE)
+            + this.regime.tolerance();
     }
 
     /**
@@ -266,7 +274,7 @@ public class Community {
         final double lettered = getGroup(ARISTOCRATS).getSize()
             + getGroup(ARTISANS).getSize() + 0.5 * getGroup(METICS).getSize();
         return RESEARCH[this.academy] * Math.sqrt(lettered / 500.0)
-            * (1.0 - getStrikeShare());
+            * (1.0 - getStrikeShare()) * this.regime.research();
     }
 
     /** Say what men under arms are in the city to keep order. */
@@ -649,7 +657,8 @@ public class Community {
         double intensity = 0.0, best = 0.0;
         Stratum leaders = null;
         final Map<Stratum, Double> heat = new EnumMap<>(Stratum.class);
-        final double line = RIOT_THRESHOLD + tech(Tech.Effect.RIOT_LINE);
+        final double line = RIOT_THRESHOLD + tech(Tech.Effect.RIOT_LINE)
+            + this.regime.riotLine();
         for (PopGroup g : groups.values()) {
             final double h = Math.max(0.0, (g.getMilitancy() - line)
                 / (PopGroup.MAX_MOOD - line));
@@ -820,7 +829,7 @@ public class Community {
             addStore(g, -out);
             credit += out;
         }
-        credit *= 1.0 + tech(Tech.Effect.TRADE);
+        credit *= (1.0 + tech(Tech.Effect.TRADE)) * this.regime.trade();
         this.tradeVolume = credit;
         double lacking = 0.0;
         for (Good g : finished) lacking += Math.max(0, demand(g) - getStore(g));
@@ -901,6 +910,7 @@ public class Community {
             if (g.getStratum() != SLAVES) {
                 d += 1.5 * (getTax(tierOf(g.getStratum())) - FAIR_TAX);
             }
+            d += this.regime.mood(g.getStratum());
             g.changeMilitancy(d);
             g.changeConsciousness(0.03 * this.openness
                 + ((g.getMilitancy() > 5) ? 0.1 : 0.0) - 0.01);
@@ -957,7 +967,8 @@ public class Community {
         // Trade draws newcomers, who unsettle the poor
         final double welcome = ((this.focus == METICS) ? 1.5 : 1.0)
             * (1.0 + tech(Tech.Effect.MIGRATION))
-            * (1.0 + Math.min(0.5, 0.01 * this.splendour));
+            * (1.0 + Math.min(0.5, 0.01 * this.splendour))
+            * this.regime.newcomers();
         final double newcomers = Math.min(this.tradeVolume * welcome,
                                           getPopulation() * 0.01 * welcome);
         // Nobody comes to a city that is pressing its foreigners to fight

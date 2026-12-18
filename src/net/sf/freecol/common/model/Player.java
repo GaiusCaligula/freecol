@@ -43,6 +43,8 @@ import static net.sf.freecol.common.util.StringUtils.getEnumKey;
 import static net.sf.freecol.common.util.StringUtils.lastPart;
 
 import java.awt.Color;
+import net.sf.freecol.common.model.pop.Affair;
+import net.sf.freecol.common.model.pop.Regime;
 import net.sf.freecol.common.model.pop.Tech;
 import java.util.EnumSet;
 import java.util.ArrayList;
@@ -246,6 +248,34 @@ public class Player extends FreeColGameObject implements Nameable {
         this.researching = tech;
     }
 
+    /** @return The government, oligarchy until a polis has settled on one. */
+    public Regime getRegime() {
+        return (this.regime == null) ? Regime.OLIGARCHY : this.regime;
+    }
+
+    /** @return True once the polis has a government of its own. */
+    public boolean isGoverned() { return this.regime != null; }
+
+    public void setRegime(Regime regime) { this.regime = regime; }
+
+    public double getStasis() { return this.stasis; }
+
+    public void setStasis(double stasis) {
+        this.stasis = Math.max(0.0, Math.min(10.0, stasis));
+    }
+
+    public Affair getPendingEvent() { return this.pendingEvent; }
+
+    public void setPendingEvent(Affair event) { this.pendingEvent = event; }
+
+    public int getEventAge() { return this.eventAge; }
+
+    public void setEventAge(int age) { this.eventAge = age; }
+
+    public int getQuiet() { return this.quiet; }
+
+    public void setQuiet(int quiet) { this.quiet = quiet; }
+
     public double getSplendour() {
         return this.splendour;
     }
@@ -356,6 +386,21 @@ public class Player extends FreeColGameObject implements Nameable {
 
     /** How splendid this polis looks to the world. */
     protected double splendour = 0.0;
+
+    /** How the polis is governed. */
+    protected Regime regime = null;
+
+    /** Pent-up discontent with the government, 0 to 10. */
+    protected double stasis = 0.0;
+
+    /** The matter the assembly is waiting on the leader to decide. */
+    protected Affair pendingEvent = null;
+
+    /** Seasons the matter has waited. */
+    protected int eventAge = 0;
+
+    /** Seasons since the last event or reform. */
+    protected int quiet = 0;
 
     // Temporary/transient variables, do not serialize.
 
@@ -4180,6 +4225,11 @@ public class Player extends FreeColGameObject implements Nameable {
         this.researching = o.researching;
         this.research = o.research;
         this.splendour = o.splendour;
+        this.regime = o.regime;
+        this.stasis = o.stasis;
+        this.pendingEvent = o.pendingEvent;
+        this.eventAge = o.eventAge;
+        this.quiet = o.quiet;
         this.independentNationName = o.getIndependentNationName();
         this.playerType = o.getPlayerType();
         this.changeNationType(o.getNationType());
@@ -4338,6 +4388,19 @@ public class Player extends FreeColGameObject implements Nameable {
         }
         if (this.splendour != 0.0) {
             xw.writeAttribute("splendour", String.valueOf(this.splendour));
+        }
+        if (this.regime != null) {
+            xw.writeAttribute("regime", this.regime.name());
+        }
+        if (this.stasis != 0.0) {
+            xw.writeAttribute("stasis", String.valueOf(this.stasis));
+        }
+        if (this.pendingEvent != null) {
+            xw.writeAttribute("pendingEvent", this.pendingEvent.name());
+            xw.writeAttribute("eventAge", String.valueOf(this.eventAge));
+        }
+        if (this.quiet != 0) {
+            xw.writeAttribute("quiet", String.valueOf(this.quiet));
         }
     }
 
@@ -4522,6 +4585,18 @@ public class Player extends FreeColGameObject implements Nameable {
             .orElse(null);
         this.research = Double.parseDouble(xr.getAttribute("research", "0"));
         this.splendour = Double.parseDouble(xr.getAttribute("splendour", "0"));
+        final String gov = xr.getAttribute("regime", (String)null);
+        this.regime = (gov == null) ? null : Regime.parse(gov);
+        this.stasis = Double.parseDouble(xr.getAttribute("stasis", "0"));
+        final String pending = xr.getAttribute("pendingEvent", (String)null);
+        Affair ev = null;
+        if (pending != null) {
+            try { ev = Affair.valueOf(pending); }
+            catch (IllegalArgumentException iae) { ev = null; }
+        }
+        this.pendingEvent = ev;
+        this.eventAge = Integer.parseInt(xr.getAttribute("eventAge", "0"));
+        this.quiet = Integer.parseInt(xr.getAttribute("quiet", "0"));
 
         entryTile = xr.makeFreeColObject(game, ENTRY_LOCATION_TAG,
                                          Tile.class, false);

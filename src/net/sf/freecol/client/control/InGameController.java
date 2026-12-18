@@ -61,6 +61,8 @@ import net.sf.freecol.common.i18n.NameCache;
 import net.sf.freecol.common.io.FreeColDirectories;
 import net.sf.freecol.common.networking.RaiseArmyMessage;
 import net.sf.freecol.common.networking.SetColonyPolicyMessage;
+import net.sf.freecol.common.networking.AnswerAffairMessage;
+import net.sf.freecol.common.networking.ReformMessage;
 import net.sf.freecol.common.networking.SetResearchMessage;
 import net.sf.freecol.common.model.Ability;
 import net.sf.freecol.common.model.AbstractGoods;
@@ -557,6 +559,9 @@ public final class InGameController extends FreeColClientHolder {
         return true;
     }
 
+    /** The turn in which a pending matter was last put on screen. */
+    private int affairShownTurn = -1;
+
     /**
      * Update the GUI and the active unit, with a fallback tile.
      *
@@ -566,6 +571,14 @@ public final class InGameController extends FreeColClientHolder {
      */
     private void updateGUI(final Tile tile, boolean updateUnit) {
         displayModelMessages(false, false);
+
+        // A matter before the assembly is shown once a turn
+        final Player leader = getMyPlayer();
+        if (leader != null && leader.getPendingEvent() != null
+            && getGame().getTurn().getNumber() != this.affairShownTurn) {
+            this.affairShownTurn = getGame().getTurn().getNumber();
+            invokeLater(() -> getGUI().showReportPolisPanel());
+        }
         
         /* This seems dubious, so I am just displaying the message and
          * continuing even when there are additional model messages.
@@ -2731,6 +2744,14 @@ public final class InGameController extends FreeColClientHolder {
             updateGUI(null, false);
         }
         return ret;
+    }
+
+    public boolean answerAffair(AnswerAffairMessage message) {
+        return requireOurTurn() && askServer().answerAffair(message);
+    }
+
+    public boolean reform(ReformMessage message) {
+        return requireOurTurn() && askServer().reform(message);
     }
 
     public boolean setResearch(SetResearchMessage message) {

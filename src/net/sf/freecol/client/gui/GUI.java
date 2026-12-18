@@ -2353,6 +2353,7 @@ public class GUI extends FreeColClientHolder {
     public FreeColPanel showReportContinentalCongressPanel() { return null; }
     public FreeColPanel showReportTechPanel() { return null; }
     public FreeColPanel showReportStandingPanel() { return null; }
+    public FreeColPanel showReportPolisPanel() { return null; }
 
     /**
      * Show the Education Report.

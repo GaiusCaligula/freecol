@@ -254,6 +254,14 @@ public abstract class ServerAPI {
         return ask(new AssignTeacherMessage(student, teacher));
     }
 
+    public boolean answerAffair(AnswerAffairMessage message) {
+        return ask(message);
+    }
+
+    public boolean reform(ReformMessage message) {
+        return ask(message);
+    }
+
     public boolean setResearch(SetResearchMessage message) {
         return ask(message);
     }
