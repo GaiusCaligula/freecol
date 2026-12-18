@@ -31,6 +31,8 @@ import net.sf.freecol.common.model.ModelMessage.MessageType;
 import net.sf.freecol.common.model.Player;
 import net.sf.freecol.common.model.Specification;
 import net.sf.freecol.common.model.Tension;
+import net.sf.freecol.common.model.Unit;
+import net.sf.freecol.common.model.UnitType;
 import net.sf.freecol.common.model.pop.Community;
 import net.sf.freecol.common.model.pop.Standing;
 import net.sf.freecol.common.networking.ChangeSet;
@@ -137,10 +139,41 @@ public final class PolisStanding {
         }
     }
 
+    /**
+     * Braves of a hellenised village become citizen hoplites, a few each
+     * season: half of them at the second level of Greek customs, all of
+     * them at the third.
+     *
+     * @param s The settlement.
+     * @param cs A {@code ChangeSet} to update.
+     */
+    static void csCitizens(IndianSettlement s, ChangeSet cs) {
+        final int level = s.getHellenisationLevel();
+        final UnitType hoplite = s.getSpecification()
+            .getUnitType("model.unit.nativeHoplite");
+        if (hoplite == null || level < 2) return;
+        final java.util.List<Unit> units = new java.util.ArrayList<>(
+            s.getOwnedUnitList());
+        int citizens = 0;
+        for (Unit u : units) if (u.getType() == hoplite) citizens++;
+        final int goal = (level >= 3) ? units.size() : units.size() / 2;
+        int turn = (level >= 3) ? 2 : 1;
+        for (Unit u : units) {
+            if (citizens >= goal || turn <= 0) break;
+            if (u.getType() == hoplite || u.getLocation() != s) continue;
+            if (u.changeType(hoplite)) {
+                cs.add(See.perhaps(), u);
+                citizens++;
+                turn--;
+            }
+        }
+    }
+
     /** The settlement takes up a little more of the customs of Greece. */
     private static void csCustoms(ServerPlayer polis, IndianSettlement s,
                                   Tension alarm, double pressure,
                                   ChangeSet cs) {
+        csCitizens(s, cs);
         final boolean hostile = alarm.getLevel().ordinal()
             >= Tension.Level.ANGRY.ordinal();
         final double gain = Standing.hellenise(polis.getSplendour(),

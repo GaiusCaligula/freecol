@@ -1541,6 +1541,17 @@ public final class ImageLibrary {
         } else if (settlement instanceof IndianSettlement) {
             IndianSettlement is = (IndianSettlement)settlement;
             if (is.hasMissionary()) key += ".mission";
+            // Villages that have taken up Greek customs look the part
+            final int greek = is.getHellenisationLevel();
+            if (greek > 0) {
+                final String id = settlement.getType().getId()
+                    .replace(".capital", "");
+                final String greekKey = "image.tileitem." + id
+                    + ".greek" + greek;
+                if (ResourceManager.getImageResource(greekKey, false) != null) {
+                    key = greekKey;
+                }
+            }
         }
         return key;
     }

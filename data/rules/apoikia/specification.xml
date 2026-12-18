@@ -19,6 +19,12 @@
       <ability id="model.ability.captureUnits" value="true"/>
       <ability id="model.ability.demandTribute" value="true"/>
     </unit-type>
+
+    <!-- A brave of a people that has taken up Greek customs: a citizen
+         of a village that fights in a line, with shield and spear -->
+    <unit-type id="model.unit.nativeHoplite" extends="model.unit.brave"
+               offence="2" defence="2" default-unit="false"
+               hit-points="6" score-value="0"/>
   </unit-types>
 
   <founding-fathers>

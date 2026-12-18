@@ -211,10 +211,23 @@ public class ServerIndianSettlement extends IndianSettlement
         final Specification spec = getSpecification();
         final Game game = getGame();
         final UnitType brave = spec.getDefaultUnitType(getOwner());
+        final UnitType hoplite = spec.getUnitType("model.unit.nativeHoplite");
+        final int level = getHellenisationLevel();
 
         for (int i = 0; i < count; i++) {
-            Unit unit = new ServerUnit(game, this, getOwner(), brave,
-                                       brave.getDefaultRole());
+            // Where the customs of Greece are kept, new men are citizens
+            UnitType type = brave;
+            if (hoplite != null && level >= 2) {
+                int citizens = 0;
+                for (Unit u : getOwnedUnitList()) {
+                    if (u.getType() == hoplite) citizens++;
+                }
+                if (level >= 3 || 2 * citizens < getOwnedUnitList().size()) {
+                    type = hoplite;
+                }
+            }
+            Unit unit = new ServerUnit(game, this, getOwner(), type,
+                                       type.getDefaultRole());
             unit.changeHomeIndianSettlement(this);
             unit.setLocation(this);
         }

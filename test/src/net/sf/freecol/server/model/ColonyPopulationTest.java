@@ -26,6 +26,7 @@ import net.sf.freecol.common.model.IndianSettlement;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.Player;
 import net.sf.freecol.common.model.Specification;
+import net.sf.freecol.common.model.UnitType;
 import net.sf.freecol.common.model.Tile;
 import net.sf.freecol.common.model.Turn;
 import net.sf.freecol.common.model.WorkLocation;
@@ -620,6 +621,58 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertTrue("The goods are gone", colony.getGoodsCount(given) < stock);
         assertTrue("The favour is used", camp.getGoodwill(player) < 1.0);
         assertEquals("No coin changed hands", 0, player.getGold());
+    }
+
+    public void testHellenisedBravesBecomeCitizenHoplites() {
+        Colony colony = found("apoikia");
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        final UnitType hoplite = colony.getSpecification()
+            .getUnitType("model.unit.nativeHoplite");
+        assertNotNull(hoplite);
+        assertTrue("Not a default unit", !hoplite.isDefaultUnitType());
+        ((ServerIndianSettlement)camp).addUnits(3);
+        final int men = camp.getOwnedUnitList().size();
+        assertEquals(6, men);
+        PolisStanding.csCitizens(camp, new ChangeSet());
+        assertEquals("Plain customs: braves stay braves", 0, citizens(camp, hoplite));
+
+        camp.setHellenisation(55.0); // second level
+        for (int i = 0; i < 10; i++) PolisStanding.csCitizens(camp, new ChangeSet());
+        assertEquals("Half become citizens", men / 2, citizens(camp, hoplite));
+
+        camp.setHellenisation(80.0); // third level
+        PolisStanding.csCitizens(camp, new ChangeSet());
+        final int one = citizens(camp, hoplite);
+        assertTrue("A few each season", one > men / 2 && one < men);
+        for (int i = 0; i < 10; i++) PolisStanding.csCitizens(camp, new ChangeSet());
+        assertEquals("All become citizens", men, citizens(camp, hoplite));
+
+        ((ServerIndianSettlement)camp).addUnits(2);
+        assertEquals("The newborn are citizens", men + 2,
+                     citizens(camp, hoplite));
+    }
+
+    private static int citizens(IndianSettlement camp, UnitType type) {
+        int n = 0;
+        for (Unit u : camp.getOwnedUnitList()) if (u.getType() == type) n++;
+        return n;
+    }
+
+    public void testHellenisedArtIsInPlace() throws Exception {
+        final java.util.Properties props = new java.util.Properties();
+        try (java.io.FileInputStream in
+                 = new java.io.FileInputStream("data/default/resources.properties")) {
+            props.load(in);
+        }
+        int found = 0;
+        for (String key : props.stringPropertyNames()) {
+            if (key.contains(".greek") || key.contains("nativeHoplite")) {
+                found++;
+                assertTrue(key, new java.io.File("data/default/"
+                    + props.getProperty(key)).isFile());
+            }
+        }
+        assertEquals(12 + 4, found);
     }
 
     public void testChoosingWhatToStudy() {
