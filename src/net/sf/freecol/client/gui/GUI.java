@@ -78,6 +78,7 @@ import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.HighScore;
 import net.sf.freecol.common.model.IndianNationType;
 import net.sf.freecol.common.model.IndianSettlement;
+import net.sf.freecol.common.model.LandBarter;
 import net.sf.freecol.common.model.Location;
 import net.sf.freecol.common.model.ModelMessage;
 import net.sf.freecol.common.model.Monarch.MonarchAction;
@@ -632,11 +633,27 @@ public class GUI extends FreeColClientHolder {
         if (owner.hasContacted(player)) {
             template = StringTemplate.template("indianLand.text")
                 .addStringTemplate("%player%", owner.getNationLabel());
-            StringTemplate pay = StringTemplate.template("indianLand.pay")
-                .addAmount("%amount%", price);
+            final boolean coin = player.isMonetary();
+            final java.util.Map<GoodsType, Integer> goods = (coin) ? null
+                : LandBarter.plan(player, tile, price);
+            final StringBuilder give = new StringBuilder();
+            if (goods != null) {
+                goods.forEach((gt, n) -> {
+                        if (give.length() > 0) give.append(", ");
+                        give.append(n).append(' ').append(Messages.getName(gt));
+                    });
+            }
+            StringTemplate pay = StringTemplate.template(coin ? "indianLand.pay"
+                : (goods == null) ? "indianLand.cannotBarter"
+                : "indianLand.barter")
+                .addAmount("%amount%", price)
+                .addName("%goods%", (give.length() == 0)
+                    ? Messages.message("model.land.bartered.favour")
+                    : give.toString());
             choices.add(new ChoiceItem<>(Messages.message(pay),
-                                         ClaimAction.CLAIM_ACCEPT,
-                                         player.checkGold(price)).okOption().defaultOption());
+                ClaimAction.CLAIM_ACCEPT,
+                coin ? player.checkGold(price) : goods != null)
+                .okOption().defaultOption());
         } else {
             template = StringTemplate.template("indianLand.unknown");
         }

@@ -94,6 +94,7 @@ import net.sf.freecol.common.model.GoodsContainer;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.HistoryEvent;
 import net.sf.freecol.common.model.IndianSettlement;
+import net.sf.freecol.common.model.LandBarter;
 import net.sf.freecol.common.model.Location;
 import net.sf.freecol.common.model.Market;
 import net.sf.freecol.common.model.ModelMessage;
@@ -2147,6 +2148,44 @@ outer:  for (Effect effect : effects) {
     }
 
     /**
+     * Pay for land in goods and favour.  The favour the owning settlement
+     * owes is used first, then goods from the nearest colony's warehouse
+     * go to the settlement.
+     *
+     * @param tile The land.
+     * @param ownerSettlement The settlement that owned it, or null.
+     * @param price The price in points.
+     * @param cs A {@code ChangeSet} to update.
+     */
+    private void csPayInGoods(Tile tile, Settlement ownerSettlement,
+                              int price, ChangeSet cs) {
+        final java.util.Map<GoodsType, Integer> pay
+            = LandBarter.plan(this, tile, price);
+        if (pay == null) return; // Checked by the caller
+        final IndianSettlement sis = (ownerSettlement instanceof IndianSettlement)
+            ? (IndianSettlement)ownerSettlement : null;
+        if (sis != null) {
+            sis.addGoodwill(this, -Math.min(price, LandBarter.favour(this, tile)));
+        }
+        final Colony colony = LandBarter.source(this, tile);
+        final java.util.List<String> parts = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<GoodsType, Integer> e : pay.entrySet()) {
+            if (colony != null) colony.removeGoods(e.getKey(), e.getValue());
+            if (sis != null) sis.addGoods(e.getKey(), e.getValue());
+            parts.add(e.getValue() + " " + Messages.getName(e.getKey()));
+        }
+        if (colony != null) cs.add(See.only(this), colony);
+        if (sis != null) cs.add(See.perhaps(), sis);
+        if (colony == null) return;
+        cs.addMessage(this, new ModelMessage(MessageType.FOREIGN_DIPLOMACY,
+            "model.land.bartered", colony)
+            .addName("%goods%", pay.isEmpty()
+                ? Messages.message("model.land.bartered.favour")
+                : String.join(", ", parts))
+            .addName("%colony%", colony.getName()));
+    }
+
+    /**
      * Claim land.
      *
      * @param tile The {@code Tile} to claim.
@@ -2159,13 +2198,18 @@ outer:  for (Effect effect : effects) {
                             ChangeSet cs) {
         final Player owner = tile.getOwner();
         Settlement ownerSettlement = tile.getOwningSettlement();
+        if (price > 0 && !isMonetary()) { // Pay while it is still theirs
+            csPayInGoods(tile, ownerSettlement, price, cs);
+        }
         tile.cacheUnseen();//+til
         tile.changeOwnership(this, settlement);//-vis(?),-til
 
         // Update the tile and any now-angrier owners, and the player
         // gold if a price was paid.
         cs.add(See.perhaps(), tile);
-        if (price > 0) {
+        if (price > 0 && !isMonetary()) {
+            // Paid for above
+        } else if (price > 0) {
             modifyGold(-price);
             owner.modifyGold(price);
             cs.addPartial(See.only(this), this,

@@ -26,6 +26,7 @@ import net.sf.freecol.common.model.FreeColGameObject;
 import net.sf.freecol.common.model.FreeColObject;
 import net.sf.freecol.common.model.Colony;
 import net.sf.freecol.common.model.Game;
+import net.sf.freecol.common.model.LandBarter;
 import net.sf.freecol.common.model.Player;
 import net.sf.freecol.common.model.Player.NoClaimReason;
 import net.sf.freecol.common.model.Settlement;
@@ -175,7 +176,9 @@ public class ClaimLandMessage extends AttributeMessage {
                         return serverPlayer.clientError("Can not claim tile "
                             + tile.getId() + ": insufficient offer.");
                     }
-                    if (!serverPlayer.checkGold(price)) {
+                    if (serverPlayer.isMonetary()
+                        ? !serverPlayer.checkGold(price)
+                        : !LandBarter.canPay(serverPlayer, tile, price)) {
                         return serverPlayer.clientError("Can not pay for tile: "
                             + tile.getId() + ": insufficient funds.");
                     }

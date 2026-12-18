@@ -8,6 +8,7 @@ import net.sf.freecol.server.ai.EuropeanAIPlayer;
 import net.sf.freecol.common.model.Role;
 import net.sf.freecol.common.model.Unit;
 import net.sf.freecol.common.model.Game;
+import net.sf.freecol.common.model.LandBarter;
 import net.sf.freecol.common.model.CombatModel;
 import java.util.Map;
 import java.util.List;
@@ -565,6 +566,60 @@ public class ColonyPopulationTest extends FreeColTestCase {
         final int home = camp.getOwnedUnitList().size();
         assertTrue("Survivors rejoin", home > braves - lent);
         assertTrue("The dead stay dead", home <= braves);
+    }
+
+    public void testLandIsBoughtWithGoods() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        IndianSettlement camp = meetNeighbours(colony, 3);
+        Tile land = null;
+        for (Tile t : camp.getTile().getSurroundingTiles(1)) {
+            if (!t.hasSettlement() && t.getOwner() == camp.getOwner()) {
+                land = t;
+                break;
+            }
+        }
+        assertNotNull(land);
+        final int price = 40;
+        assertNull("Nothing to give", LandBarter.plan(player, land, price));
+        assertFalse(LandBarter.canPay(player, land, price));
+
+        final Specification spec = colony.getSpecification();
+        GoodsType wood = null;
+        for (GoodsType gt : spec.getGoodsTypeList()) {
+            if (gt.isStorable() && !gt.getMilitary() && !gt.isFoodType()
+                && gt.getInputType() == null && !gt.isTradeGoods()) {
+                wood = gt;
+                break;
+            }
+        }
+        assertNotNull(wood);
+        colony.addGoods(wood, 100);
+        final java.util.Map<GoodsType, Integer> plan
+            = LandBarter.plan(player, land, price);
+        assertNotNull(plan);
+        int worth = 0;
+        for (java.util.Map.Entry<GoodsType, Integer> e : plan.entrySet()) {
+            assertTrue("Never more than half a store",
+                       e.getValue() <= colony.getGoodsCount(e.getKey()) / 2);
+            worth += e.getValue() * LandBarter.value(e.getKey(), camp);
+        }
+        assertTrue(worth >= price);
+
+        // Favour pays first
+        camp.setGoodwill(player, 30.0);
+        final java.util.Map<GoodsType, Integer> less
+            = LandBarter.plan(player, land, price);
+        assertTrue(less.values().stream().mapToInt(Integer::intValue).sum()
+                   < plan.values().stream().mapToInt(Integer::intValue).sum());
+
+        final GoodsType given = less.keySet().iterator().next();
+        final int stock = colony.getGoodsCount(given);
+        player.csClaimLand(land, colony, price, new ChangeSet());
+        assertSame("The land is ours", player, land.getOwner());
+        assertTrue("The goods are gone", colony.getGoodsCount(given) < stock);
+        assertTrue("The favour is used", camp.getGoodwill(player) < 1.0);
+        assertEquals("No coin changed hands", 0, player.getGold());
     }
 
     public void testChoosingWhatToStudy() {
