@@ -417,6 +417,35 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertTrue("Greek ways: " + plain + " -> " + greek, greek > plain * 1.3);
     }
 
+    public void testHellenisedNeighboursSendEnvoys() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        assertNull("Plain neighbours send nobody", PolisPolitics.envoy(player));
+        assertFalse(PolisPolitics.situation(player).envoys);
+        camp.setHellenisation(30.0);
+        assertSame(camp, PolisPolitics.envoy(player));
+        assertTrue(Affair.EMBASSY.isRaised(PolisPolitics.situation(player)));
+
+        player.setPendingEvent(Affair.EMBASSY);
+        camp.setAlarm(player, new Tension(400));
+        PolisPolitics.csAnswer(player, 0, new ChangeSet());
+        assertTrue("Gifts calm them", camp.getAlarm(player).getValue() < 400);
+
+        player.setPendingEvent(Affair.EMBASSY);
+        final double greek = camp.getHellenisation();
+        PolisPolitics.csAnswer(player, 1, new ChangeSet());
+        assertTrue("Tutors spread customs", camp.getHellenisation() > greek + 5);
+
+        player.setPendingEvent(Affair.EMBASSY);
+        final int before = camp.getAlarm(player).getValue();
+        PolisPolitics.csAnswer(player, 2, new ChangeSet());
+        assertTrue("Rebuff angers", camp.getAlarm(player).getValue() > before);
+
+        camp.setAlarm(player, new Tension(Tension.TENSION_MAX));
+        assertNull("Enemies send no envoys", PolisPolitics.envoy(player));
+    }
+
     public void testChoosingWhatToStudy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();

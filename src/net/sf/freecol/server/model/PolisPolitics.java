@@ -24,6 +24,10 @@ import java.util.List;
 import java.util.Random;
 
 import net.sf.freecol.common.model.Colony;
+import net.sf.freecol.common.model.IndianSettlement;
+import net.sf.freecol.common.model.Player;
+import net.sf.freecol.common.model.Tension;
+import net.sf.freecol.common.model.pop.Standing;
 import net.sf.freecol.common.model.ModelMessage;
 import net.sf.freecol.common.model.ModelMessage.MessageType;
 import net.sf.freecol.common.model.StringTemplate;
@@ -71,8 +75,45 @@ public final class PolisPolitics {
 
     /** @return How the assembly sees the polis now. */
     public static Situation situation(ServerPlayer polis) {
-        return Situation.of(communities(polis), polis.getSplendour(),
-            polis.getStasis(), polis.getRegime(), polis.getTechs());
+        final Situation sit = Situation.of(communities(polis),
+            polis.getSplendour(), polis.getStasis(), polis.getRegime(),
+            polis.getTechs());
+        sit.envoys = envoy(polis) != null;
+        return sit;
+    }
+
+    /**
+     * The most hellenised settlement near the polis that is not at odds
+     * with it: the one that would send envoys.
+     *
+     * @param polis The polis.
+     * @return A settlement, or null.
+     */
+    public static IndianSettlement envoy(ServerPlayer polis) {
+        IndianSettlement best = null;
+        for (Player nation : polis.getGame().getLiveNativePlayerList()) {
+            if (!nation.hasContacted(polis)) continue;
+            for (IndianSettlement s : nation.getIndianSettlementList()) {
+                final Tension alarm = s.getAlarm(polis);
+                if (alarm == null || s.getHellenisationLevel() < 1
+                    || alarm.getLevel().ordinal()
+                        >= Tension.Level.ANGRY.ordinal()) continue;
+                boolean near = false;
+                for (Colony c : polis.getColonyList()) {
+                    if (c.getCommunity() != null
+                        && Standing.pressure(c.getCommunity().getPopulation(),
+                            s.getTile().getDistanceTo(c.getTile())) > 0.0) {
+                        near = true;
+                        break;
+                    }
+                }
+                if (near && (best == null || s.getHellenisation()
+                                             > best.getHellenisation())) {
+                    best = s;
+                }
+            }
+        }
+        return best;
     }
 
     /** One season of politics. */
@@ -120,6 +161,16 @@ public final class PolisPolitics {
             if (polis.isAI()) {
                 csAnswer(polis, bestOption(raised, sit), cs);
             } else {
+                final IndianSettlement from = (raised == Affair.EMBASSY)
+                    ? envoy(polis) : null;
+                if (from != null) {
+                    cs.addMessage(polis, new ModelMessage(
+                        MessageType.FOREIGN_DIPLOMACY,
+                        "model.polis.embassyArrived", from)
+                        .addName("%settlement%", from.getName())
+                        .addStringTemplate("%nation%",
+                            from.getOwner().getNationLabel()));
+                }
                 cs.addMessage(polis, new ModelMessage(MessageType.WARNING,
                     "model.polis.affair", polis)
                     .addStringTemplate("%affair%",
@@ -287,6 +338,9 @@ public final class PolisPolitics {
                         StringTemplate.template(fx.tech.getNameKey())));
             }
             break;
+        case ENVOY_ALARM: case ENVOY_CUSTOMS:
+            csEnvoys(polis, fx, cs);
+            break;
         case REGIME:
             csReform(polis, fx.regime, true, cs);
             break;
@@ -296,5 +350,25 @@ public final class PolisPolitics {
         default:
             break;
         }
+    }
+
+    private static void csEnvoys(ServerPlayer polis, Affair.Fx fx,
+                                 ChangeSet cs) {
+        final IndianSettlement s = envoy(polis);
+        if (s == null) return;
+        final String key;
+        if (fx.kind == Affair.Fx.Kind.ENVOY_ALARM) {
+            ((ServerIndianSettlement)s).csModifyAlarm(polis, (int)fx.amount,
+                fx.amount > 0, cs);
+            key = (fx.amount < 0) ? "model.polis.embassy.warmer"
+                                  : "model.polis.embassy.cooler";
+        } else {
+            s.setHellenisation(s.getHellenisation() + fx.amount);
+            cs.add(See.perhaps(), s);
+            key = "model.polis.embassy.customs";
+        }
+        cs.addMessage(polis, new ModelMessage(MessageType.FOREIGN_DIPLOMACY,
+            key, s).addName("%settlement%", s.getName())
+            .addStringTemplate("%nation%", s.getOwner().getNationLabel()));
     }
 }

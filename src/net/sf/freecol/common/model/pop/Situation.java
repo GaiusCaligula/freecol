@@ -48,6 +48,8 @@ public final class Situation {
     public Polis.Faction dominant = Polis.Faction.OLIGARCHS;
     /** The share of power held by the faction the regime answers to. */
     public double backing = 1.0;
+    /** True if a friendly, partly hellenised neighbour could send envoys. */
+    public boolean envoys;
 
 
     public double anger(Stratum s) {

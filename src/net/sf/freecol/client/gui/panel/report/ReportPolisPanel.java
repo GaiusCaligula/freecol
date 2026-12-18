@@ -108,6 +108,11 @@ public final class ReportPolisPanel extends ReportPanel {
         case TECH:
             return say("report.polis.fx.tech",
                        "%tech%", Messages.message(fx.tech.getNameKey()));
+        case ENVOY_ALARM:
+            return Messages.message(up ? "report.polis.fx.envoyAlarm.up"
+                                       : "report.polis.fx.envoyAlarm.down");
+        case ENVOY_CUSTOMS:
+            return Messages.message("report.polis.fx.envoyCustoms");
         case REGIME:
             return say("report.polis.fx.regime",
                        "%regime%", Messages.message(fx.regime.getNameKey()));

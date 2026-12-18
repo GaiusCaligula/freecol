@@ -212,3 +212,13 @@ A regime shifts class moods each season, changes levy tolerance and the riot lin
 **Reform** (Report → Polis politics) changes the regime. It needs 10 quiet seasons, costs 1 splendour, resets stasis and shifts class militancy by 1.5, towards the favoured classes and away from the opposed ones.
 
 The Polis politics report opens by itself when an affair is waiting. Old saves lack these fields and start with the regime of their strongest faction.
+
+### Native embassies
+
+Once a neighbouring settlement has taken up the first level of Greek customs (hellenisation 25), is within range of one of your colonies and is not hostile, it may send envoys: the *Envoys from a neighbour* affair joins the others. The most hellenised such settlement is the one that comes. You can:
+
+- **Receive them and exchange gifts**: their alarm falls by 20; costs a little grain; +0.5 splendour; trade a little more open.
+- **Send tutors and priests home with them**: the settlement takes up 10 more points of Greek customs and you gain 1 splendour, but a more Greek neighbour fights better and arms itself (see hellenisation levels).
+- **Turn them away**: alarm +10 and the hoplites are a little calmer.
+
+Computer polises receive the envoys. A message names the settlement when envoys arrive and again when the matter is settled.

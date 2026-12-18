@@ -75,6 +75,12 @@ public enum Affair {
         o(fx(Fx.Kind.MOOD_OPPOSED, null, 2.0), fx(Fx.Kind.STASIS, null, -4.0)),
         o(fx(Fx.Kind.STASIS, null, -3.0), fx(Fx.Kind.SPLENDOUR, null, -1.0))),
 
+    EMBASSY(1.5, s -> s.envoys, 0,
+        o(fx(Fx.Kind.ENVOY_ALARM, null, -20.0), fx(Fx.Kind.GRAIN, null, -0.15),
+          fx(Fx.Kind.SPLENDOUR, null, 0.5), fx(Fx.Kind.OPEN, null, 0.05)),
+        o(fx(Fx.Kind.ENVOY_CUSTOMS, null, 10.0), fx(Fx.Kind.SPLENDOUR, null, 1.0)),
+        o(fx(Fx.Kind.ENVOY_ALARM, null, 10.0), fx(Fx.Kind.MOOD, FARMERS, -0.5))),
+
     ORACLE(0.5, s -> true, 1,
         o(fx(Fx.Kind.GRAIN, null, -0.2), fx(Fx.Kind.SPLENDOUR, null, 1.5),
           fx(Fx.Kind.MOOD_ALL, null, -0.5)),
@@ -104,7 +110,11 @@ public enum Affair {
             /** A new form of government. */
             REGIME,
             /** The government the strongest faction wants. */
-            REGIME_DOMINANT
+            REGIME_DOMINANT,
+            /** Alarm of the envoys' settlement (negative is calmer). */
+            ENVOY_ALARM,
+            /** Customs of Greece taken up by the envoys' settlement. */
+            ENVOY_CUSTOMS
         }
 
         public final Kind kind;
@@ -201,6 +211,9 @@ public enum Affair {
                 break;
             case REGIME_DOMINANT:
                 v += 3.0;
+                break;
+            case ENVOY_ALARM:
+                v -= f.amount / 10.0;
                 break;
             default:
                 break;
