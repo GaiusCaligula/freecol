@@ -27,6 +27,33 @@
                hit-points="6" score-value="0"/>
   </unit-types>
 
+  <building-types>
+    <!-- A new colony has its town hall, its carpenter and its fields.
+         The rest of the basic buildings must be raised, and the
+         workshops of crafts wait on what the academies teach. -->
+    <building-type id="model.building.blacksmithHouse">
+      <required-goods id="model.goods.hammers" value="30"/>
+    </building-type>
+    <building-type id="model.building.tobacconistHouse">
+      <required-goods id="model.goods.hammers" value="30"/>
+    </building-type>
+    <building-type id="model.building.weaverHouse">
+      <required-goods id="model.goods.hammers" value="30"/>
+    </building-type>
+    <building-type id="model.building.distillerHouse">
+      <required-goods id="model.goods.hammers" value="30"/>
+    </building-type>
+    <building-type id="model.building.furTraderHouse">
+      <required-goods id="model.goods.hammers" value="30"/>
+    </building-type>
+    <building-type id="model.building.chapel">
+      <required-goods id="model.goods.hammers" value="40"/>
+    </building-type>
+    <building-type id="model.building.depot">
+      <required-goods id="model.goods.hammers" value="40"/>
+    </building-type>
+  </building-types>
+
   <founding-fathers>
     <!-- No Continental Congress: learning comes from the academies. -->
     <delete id="model.foundingFather.adamSmith"/>

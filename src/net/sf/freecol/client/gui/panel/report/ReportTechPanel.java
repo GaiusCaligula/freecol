@@ -222,6 +222,16 @@ public final class ReportTechPanel extends ReportPanel {
             .addName("%amount%", (t.getEffect() == Tech.Effect.RIOT_LINE)
                 ? String.format("%.1f", t.getAmount())
                 : whole(100 * t.getAmount()))));
+        if (!t.getUnlocks().isEmpty()) {
+            final StringBuilder names = new StringBuilder();
+            for (String id : t.getUnlocks()) {
+                if (names.length() > 0) names.append(", ");
+                names.append(Messages.getName(id));
+            }
+            tip.append("<br>").append(Messages.message(StringTemplate
+                .template("report.tech.unlocks")
+                .addName("%buildings%", names.toString())));
+        }
         if (!known && !open) {
             final StringBuilder needs = new StringBuilder();
             for (Tech n : t.getNeeds()) {

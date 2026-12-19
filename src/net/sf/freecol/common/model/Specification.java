@@ -1037,6 +1037,16 @@ public final class Specification implements OptionContainer {
 
 
     /**
+     * Must a colony have learned something to raise some buildings.
+     *
+     * @return True where the rules have population groups.
+     */
+    public boolean hasTechBuildings() {
+        return hasOption("model.option.populationGroups", BooleanOption.class)
+            && getBoolean("model.option.populationGroups");
+    }
+
+    /**
      * Is there coined money from the start?  Rules such as Apoikia have
      * none until a tech brings it.
      *

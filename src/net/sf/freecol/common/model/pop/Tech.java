@@ -19,7 +19,9 @@
 
 package net.sf.freecol.common.model.pop;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -55,6 +57,62 @@ public enum Tech {
                          WRITTEN_LAWS),
     EQUAL_LAW(Branch.LAW, 200, Effect.CALM, 0.30,
               COUNCIL_OF_ELDERS, GRANT_OF_CITIZENSHIP);
+
+    /**
+     * The buildings a tech lets a colony raise.  Others, not named
+     * here, may be built from the start.
+     */
+    private static final String[][] UNLOCKS = {
+        {"IRON_PLOUGH", "blacksmithHouse"},
+        {"ORCHARD_GRAFTING", "distillerHouse", "tobacconistHouse"},
+        {"TERRACING", "lumberMill", "weaverHouse"},
+        {"FAST_WHEEL", "blacksmithShop", "tobacconistShop", "weaverShop",
+         "rumDistillery"},
+        {"CROP_ROTATION", "ironWorks", "cigarFactory", "textileMill",
+         "rumFactory"},
+        {"PILOTS_LORE", "furTraderHouse"},
+        {"HARBOUR_WORKS", "drydock"},
+        {"STANDARD_WEIGHTS", "depot", "warehouseExpansion"},
+        {"EMPORION", "furTradingPost", "furFactory", "shipyard",
+         "customHouse"},
+        {"PHALANX_DRILL", "stockade"},
+        {"BRONZE_PANOPLY", "armory", "magazine"},
+        {"CITIZEN_MILITIA", "fort", "stables"},
+        {"SIEGECRAFT", "fortress", "arsenal"},
+        {"WRITTEN_LAWS", "printingPress", "church"},
+        {"COUNCIL_OF_ELDERS", "newspaper"},
+        {"GRANT_OF_CITIZENSHIP", "cathedral"}
+    };
+
+    /** @return The ids of the building types this tech unlocks. */
+    public List<String> getUnlocks() {
+        final List<String> ids = new ArrayList<>();
+        for (String[] row : UNLOCKS) {
+            if (row[0].equals(name())) {
+                for (int i = 1; i < row.length; i++) {
+                    ids.add("model.building." + row[i]);
+                }
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Which tech is needed to build a type of building.
+     *
+     * @param buildingId The id of the building type.
+     * @return The tech, or null if none is.
+     */
+    public static Tech unlockedBy(String buildingId) {
+        for (String[] row : UNLOCKS) {
+            for (int i = 1; i < row.length; i++) {
+                if (("model.building." + row[i]).equals(buildingId)) {
+                    return valueOf(row[0]);
+                }
+            }
+        }
+        return null;
+    }
 
     /** @return How many steps of learning lie before this tech. */
     public int getTier() {

@@ -25,6 +25,7 @@ import net.sf.freecol.common.model.Tension;
 import net.sf.freecol.common.model.IndianSettlement;
 import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.Player;
+import net.sf.freecol.common.model.BuildingType;
 import net.sf.freecol.common.model.Specification;
 import net.sf.freecol.common.model.UnitType;
 import net.sf.freecol.common.model.Tile;
@@ -448,6 +449,35 @@ public class ColonyPopulationTest extends FreeColTestCase {
 
         camp.setAlarm(player, new Tension(Tension.TENSION_MAX));
         assertNull("Enemies send no envoys", PolisPolitics.envoy(player));
+    }
+
+    public void testColonyStartsBareAndTechsUnlockBuildings() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        final Specification spec = colony.getSpecification();
+        final String[] bare = { "blacksmithHouse", "tobacconistHouse",
+            "weaverHouse", "distillerHouse", "furTraderHouse", "chapel",
+            "depot" };
+        for (String id : bare) {
+            assertNull(id + " is not there at the start", colony.getBuilding(
+                spec.getBuildingType("model.building." + id)));
+        }
+        for (String id : new String[] { "townHall", "carpenterHouse",
+                                        "country" }) {
+            assertNotNull(id + " is", colony.getBuilding(
+                spec.getBuildingType("model.building." + id)));
+        }
+        final BuildingType smith
+            = spec.getBuildingType("model.building.blacksmithHouse");
+        assertFalse("Needs the iron plough", colony.canBuild(smith));
+        player.addTech(Tech.IRON_PLOUGH);
+        assertTrue(colony.canBuild(smith));
+        assertTrue("Chapel needs no tech",
+            colony.canBuild(spec.getBuildingType("model.building.chapel")));
+        assertEquals(Tech.PHALANX_DRILL, Tech.unlockedBy(
+            "model.building.stockade"));
+        assertFalse("Still waits for the wheel", colony.canBuild(
+            spec.getBuildingType("model.building.blacksmithShop")));
     }
 
     public void testNoCoinBeforeCoinage() {

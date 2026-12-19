@@ -246,3 +246,16 @@ The Splendour and neighbours report shows the favour owed each way and the numbe
 ## Wording
 
 Under the Apoikia rules the messages no longer address "Your Excellency" (the player is the **Oikist**, the founder), speak of the Crown or the New World (it is the mother polis and the colonial lands), or count plunder, treasure and reparations in gold (they are goods worth so much). The Colopedia hides the concept pages that belong to a crown: Taxes, Efficiency, Independence, Intervention Force and the Royal Expeditionary Force. Gold itself is still named where coin is really meant, after Coinage.
+
+## A bare colony, and buildings from learning
+
+A new colony starts with only its town hall, carpenter's house and fields.
+The blacksmith, tobacconist, weaver, distiller and fur trader houses, the
+chapel and the depot must be built with hammers like any other building.
+
+Many buildings also wait on a tech (see `Tech.getUnlocks`): for example the
+iron plough opens the smithy, terracing the lumber mill, standard weights the
+depot, phalanx drill the stockade, written laws the church and printing
+press. The schoolhouse, college and academy, docks and warehouse need no
+tech, so research can always begin. The tech report's tooltips list what
+each tech unlocks.

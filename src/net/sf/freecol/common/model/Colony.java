@@ -1107,6 +1107,18 @@ public class Colony extends Settlement implements TradeLocation {
     }
 
     /**
+     * Has the owner learned what a building needs.
+     *
+     * @param bt The {@code BuildingType} to check.
+     * @return True if no tech is needed, or the owner knows it.
+     */
+    public boolean hasLearnedFor(BuildingType bt) {
+        final net.sf.freecol.common.model.pop.Tech t
+            = net.sf.freecol.common.model.pop.Tech.unlockedBy(bt.getId());
+        return t == null || owner.getTechs().contains(t);
+    }
+
+    /**
      * Return the reason why the give {@code BuildableType} can
      * not be built.
      *
@@ -1125,6 +1137,10 @@ public class Colony extends Settlement implements TradeLocation {
             return NoBuildReason.NOT_BUILDABLE;
         } else if (buildableType.getRequiredPopulation() > getSizeForBuilding()) {
             return NoBuildReason.POPULATION_TOO_SMALL;
+        } else if (buildableType instanceof BuildingType
+            && getSpecification().hasTechBuildings()
+            && !hasLearnedFor((BuildingType)buildableType)) {
+            return NoBuildReason.MISSING_ABILITY;
         } else if (buildableType.hasAbility(Ability.COASTAL_ONLY)
                 && !getTile().isCoastland()) {
             return NoBuildReason.COASTAL;
