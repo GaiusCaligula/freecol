@@ -77,6 +77,32 @@ public class MessagesTest extends FreeColTestCase {
         Messages.loadMessageBundle(Locale.US);
     }
 
+    public void testApoikiaHasNoExcellencyKingOrNewWorld() {
+        Messages.loadMessageBundle(Locale.US);
+        Messages.applyRulesetMessages("apoikia");
+        try {
+            for (String key : new String[] {
+                    "model.player.dead.native", "model.unit.arriveInEurope",
+                    "model.player.stance.peace.declared", "highseas.text",
+                    "move.noAccessContact", "model.colony.buildableNeedsGoods",
+                    "nameRegion.text", "cashInTreasureTrain.free",
+                    "model.lostCityRumour.colonist.description",
+                    "model.player.startGame" }) {
+                final String text = Messages.message(key);
+                assertFalse(key + ": " + text, text.contains("Excellency"));
+                assertFalse(key + ": " + text, text.contains("Crown"));
+                assertFalse(key + ": " + text, text.contains("New World"));
+            }
+            assertTrue(Messages.message("model.player.dead.native")
+                       .startsWith("Oikist"));
+            assertFalse(Messages.message("combat.raid.plunder")
+                        .contains("gold"));
+        } finally {
+            Messages.applyRulesetMessages(null);
+        }
+        assertTrue(Messages.message("highseas.text").contains("Excellency"));
+    }
+
     public void testApoikiaCallsEuropeTheMotherPolis() {
         Messages.loadMessageBundle(Locale.US);
         assertEquals("Europe", Messages.message("europeAction.name"));

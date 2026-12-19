@@ -87,6 +87,10 @@ public class ConceptDetailPanel extends FreeColPanel
     private static final String id = "colopediaAction."
         + PanelType.CONCEPTS.getKey();
 
+    private static final java.util.Set<String> CROWN_CONCEPTS
+        = new java.util.HashSet<>(java.util.Arrays.asList(
+            "taxes", "efficiency", "independence", "interventionForce", "ref"));
+
     private static final String[] concepts = {
         "taxes",
         "efficiency",
@@ -137,7 +141,10 @@ public class ConceptDetailPanel extends FreeColPanel
             = new DefaultMutableTreeNode(new ColopediaTreeItem(this, id,
                     getName(), null));
         List<DefaultMutableTreeNode> nodes = new ArrayList<>(concepts.length);
+        final boolean crown = getSpecification().hasCrown();
         for (String concept : concepts) {
+            // Without a crown there are no taxes, no independence to win
+            if (!crown && CROWN_CONCEPTS.contains(concept)) continue;
             String nodeId = "colopedia.concepts." + concept;
             String nodeName = Messages.getName(nodeId);
             final BufferedImage image = ImageUtils.createCenteredImage(getImageLibrary().getColopediaConceptImage(), colopediaPanel.getListItemIconSize());
