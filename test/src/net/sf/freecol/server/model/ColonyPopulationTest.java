@@ -27,6 +27,7 @@ import net.sf.freecol.common.model.GoodsType;
 import net.sf.freecol.common.model.Player;
 import net.sf.freecol.common.model.BuildingType;
 import net.sf.freecol.common.model.Specification;
+import net.sf.freecol.common.model.ProductionType;
 import net.sf.freecol.common.model.UnitType;
 import net.sf.freecol.common.model.Tile;
 import net.sf.freecol.common.model.Turn;
@@ -478,6 +479,33 @@ public class ColonyPopulationTest extends FreeColTestCase {
             "model.building.stockade"));
         assertFalse("Still waits for the wheel", colony.canBuild(
             spec.getBuildingType("model.building.blacksmithShop")));
+    }
+
+    public void testBricksAreFiredFromClayAndGreatBuildingsNeedStone() {
+        final Specification spec = FreeColTestCase.spec("apoikia");
+        final BuildingType kiln
+            = spec.getBuildingType("model.building.carpenterHouse");
+        final ProductionType pt = kiln.getAvailableProductionTypes(false)
+            .get(0);
+        assertEquals("model.goods.furs", pt.getInputList().get(0)
+            .getType().getId());
+        assertEquals("model.goods.hammers", pt.getOutputList().get(0)
+            .getType().getId());
+        final BuildingType smithy
+            = spec.getBuildingType("model.building.blacksmithHouse");
+        assertEquals("Ore and timber", 2, smithy.getAvailableProductionTypes(
+            false).get(0).getInputList().size());
+        final BuildingType church
+            = spec.getBuildingType("model.building.church");
+        assertTrue(church.getRequiredGoodsList().stream().anyMatch(
+            ag -> ag.getType().getId().equals("model.goods.silver")));
+        assertTrue("Hills give stone", spec.getTileType("model.tile.hills")
+            .getAvailableProductionTypes(false).stream().anyMatch(
+                p -> p.getOutputList().stream().anyMatch(
+                    ag -> ag.getType().getId().equals("model.goods.silver"))));
+        assertTrue("Ships need sailcloth", spec.getUnitType(
+            "model.unit.caravel").getRequiredGoodsList().stream().anyMatch(
+            ag -> ag.getType().getId().equals("model.goods.cloth")));
     }
 
     public void testNoCoinBeforeCoinage() {

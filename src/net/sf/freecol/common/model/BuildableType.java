@@ -393,6 +393,12 @@ public abstract class BuildableType extends FreeColSpecObjectType {
             spec.addAbility(id);
             xr.closeTag(REQUIRED_ABILITY_TAG);
 
+        } else if (REQUIRED_GOODS_TAG.equals(tag)
+            && xr.getAttribute(DELETE_TAG, false)) {
+            // A spec extension that starts the list afresh
+            this.requiredGoods = null;
+            xr.closeTag(REQUIRED_GOODS_TAG);
+
         } else if (REQUIRED_GOODS_TAG.equals(tag)) {
             GoodsType type = xr.getType(spec, ID_ATTRIBUTE_TAG,
                     GoodsType.class, (GoodsType)null);

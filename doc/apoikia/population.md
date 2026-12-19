@@ -259,3 +259,21 @@ depot, phalanx drill the stockade, written laws the church and printing
 press. The schoolhouse, college and academy, docks and warehouse need no
 tech, so research can always begin. The tech report's tooltips list what
 each tech unlocks.
+
+## Materials and multi-stage production
+
+Bricks (the old "hammers") are the basic building material: the brick kiln
+(old carpenter's house) fires clay into them, and clay is dug on plains,
+grassland, prairie, savannah, marsh and swamp as well as in forests. Better
+buildings add timber, tools and stone (quarried on hills and mountains; the
+old silver). Chains now run several stages deep:
+
+- clay -> bricks, or clay -> pottery
+- ore + timber (charcoal) -> tools -> arms (with more timber for shafts)
+- grapes or olives + pottery (amphorae) -> wine or oil
+- wool -> textiles -> sails, which the ships need with timber and tools
+
+`doc/apoikia/make_materials_spec.py` writes the costs and recipes into
+`data/rules/apoikia/specification.xml`; edit the tables there and rerun it.
+Spec extensions can now restart a building's cost list with
+`<required-goods delete="true"/>`.

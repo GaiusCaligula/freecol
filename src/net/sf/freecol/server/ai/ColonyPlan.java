@@ -460,6 +460,7 @@ public class ColonyPlan {
                     rawBuildingGoodsTypes.add(g);
                 }
             } else if (g.isBuildingMaterial()
+                    && g.getInputType() != null
                     && g.getInputType().isRawBuildingMaterial()) {
                 if (!g.isStorable()) {
                     buildingGoodsTypes.add(g);
