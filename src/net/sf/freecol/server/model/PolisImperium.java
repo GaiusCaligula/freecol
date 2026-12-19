@@ -61,6 +61,7 @@ public final class PolisImperium {
 
     /** One season of favours. */
     static void csNewSeason(ServerPlayer polis, Random random, ChangeSet cs) {
+        if (polis.isAI()) csAiDiplomacy(polis, random, cs);
         double repaid = 0.0;
         int clients = 0;
         for (Player nation : polis.getGame().getLiveNativePlayerList()) {
@@ -228,5 +229,78 @@ public final class PolisImperium {
             .addName("%settlement%", s.getName())
             .addAmount("%back%", back)
             .addAmount("%lost%", army.getBraves() - back));
+    }
+
+    /** Chance in a season that a computer polis sends a gift or trades. */
+    static final double AI_DEALINGS = 0.30;
+    /** A computer polis gives or trades until a neighbour owes this much. */
+    static final double AI_FRIENDSHIP = 100.0;
+    /** Stock a computer polis keeps back from its warehouse. */
+    static final int AI_RESERVE = 6;
+
+    /**
+     * A computer polis courts its neighbours: now and then it gives the
+     * least friendly of the peoples near it a gift from its warehouse,
+     * or trades with it, to build up the favour it is owed.  At war it
+     * calls its clients to arms.
+     *
+     * @param polis The computer polis.
+     * @param random A pseudo-random number source.
+     * @param cs A {@code ChangeSet} to update.
+     */
+    static void csAiDiplomacy(ServerPlayer polis, Random random,
+                              ChangeSet cs) {
+        IndianSettlement friend = null;
+        IndianSettlement warrior = null;
+        for (Player nation : polis.getGame().getLiveNativePlayerList()) {
+            if (!nation.hasContacted(polis)) continue;
+            for (IndianSettlement s : nation.getIndianSettlementList()) {
+                final Tension alarm = s.getAlarm(polis);
+                final Colony colony = nearest(polis, s);
+                if (alarm == null || colony == null
+                    || s.getTile().getDistanceTo(colony.getTile())
+                        > Goodwill.CALL_RANGE
+                    || alarm.getLevel().ordinal()
+                        >= Tension.Level.ANGRY.ordinal()) continue;
+                final double owed = s.getGoodwill(polis);
+                if (owed < AI_FRIENDSHIP && (friend == null
+                        || owed < friend.getGoodwill(polis))) friend = s;
+                if (warrior == null
+                    && whyNotCall(polis, colony, s) == null) warrior = s;
+            }
+        }
+        if (warrior != null) {
+            csCall(polis, nearest(polis, warrior), warrior, cs);
+        }
+        if (friend == null || random.nextDouble() >= AI_DEALINGS) return;
+        final Colony colony = nearest(polis, friend);
+        net.sf.freecol.common.model.GoodsType best = null;
+        for (net.sf.freecol.common.model.GoodsType gt : polis.getSpecification()
+                 .getGoodsTypeList()) {
+            if (!gt.isStorable() || gt.getMilitary() || gt.isFoodType()
+                || colony.getGoodsCount(gt) < 2 * AI_RESERVE) continue;
+            if (best == null || colony.getGoodsCount(gt)
+                    * net.sf.freecol.common.model.LandBarter.value(gt, friend)
+                > colony.getGoodsCount(best)
+                    * net.sf.freecol.common.model.LandBarter.value(best, friend)) {
+                best = gt;
+            }
+        }
+        if (best == null) return;
+        final int units = Math.min(10,
+            (colony.getGoodsCount(best) - AI_RESERVE) / 2);
+        if (units < 1) return;
+        final int worth = units * net.sf.freecol.common.model.LandBarter
+            .value(best, friend);
+        colony.removeGoods(best, units);
+        friend.addGoods(best, units);
+        final boolean gift = random.nextBoolean();
+        friend.addGoodwill(polis, worth * (gift ? Goodwill.GIFT_FACTOR : 1.0));
+        if (gift) {
+            ((ServerIndianSettlement)friend).csModifyAlarm(polis,
+                -Math.min(10, worth / 8), true, cs);
+        }
+        cs.add(See.perhaps(), friend);
+        cs.add(See.only(polis), colony);
     }
 }

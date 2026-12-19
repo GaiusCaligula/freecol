@@ -675,6 +675,38 @@ public class ColonyPopulationTest extends FreeColTestCase {
         assertEquals(12 + 4, found);
     }
 
+    public void testComputerPolisesCourtTheirNeighbours() {
+        Colony colony = found("apoikia");
+        ServerPlayer player = humanPolis(colony);
+        player.setAI(true);
+        IndianSettlement camp = meetNeighbours(colony, 8);
+        GoodsType good = null;
+        for (GoodsType gt : colony.getSpecification().getGoodsTypeList()) {
+            if (gt.isStorable() && !gt.getMilitary() && !gt.isFoodType()) {
+                good = gt;
+                break;
+            }
+        }
+        colony.addGoods(good, 200);
+        final int stock = colony.getGoodsCount(good);
+        // Seasons until the polis feels like dealing
+        final java.util.Random dice = new java.util.Random(7);
+        for (int i = 0; i < 60 && camp.getGoodwill(player) <= 0.0; i++) {
+            PolisImperium.csAiDiplomacy(player, dice, new ChangeSet());
+        }
+        assertTrue("Favour is owed", camp.getGoodwill(player) > 0.0);
+        assertTrue("From the warehouse", colony.getGoodsCount(good) < stock);
+        assertTrue("A reserve is kept", colony.getGoodsCount(good) >= 4);
+
+        // Friends already close enough are left alone
+        camp.setGoodwill(player, 150.0);
+        final double owed = camp.getGoodwill(player);
+        for (int i = 0; i < 40; i++) {
+            PolisImperium.csAiDiplomacy(player, dice, new ChangeSet());
+        }
+        assertEquals(owed, camp.getGoodwill(player), 1e-9);
+    }
+
     public void testChoosingWhatToStudy() {
         Colony colony = found("apoikia");
         ServerTestHelper.newTurn();

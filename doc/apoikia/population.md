@@ -241,12 +241,4 @@ The Splendour and neighbours report shows the favour owed each way and the numbe
 
 - **Buying land.** Land owned by a native people is paid for in goods and favour, not coin. The price (in points) is met first from the favour the owning settlement owes you, then from the warehouse of your nearest colony: goods count 8 points a unit (12 if they took working, 15 if made for trade), 25% to 50% more for what the settlement wants most, and never more than half of any store, nor food nor arms. The claim dialog says what will be given. The goods go to the settlement. After Coinage the price is in coin again.
 
-Not yet done: computer polises still take land by force, and do not trade or gift to natives.
-
-### Hellenised villages and citizen hoplites
-
-Greek customs show in the settlements:
-
-- **Look of the village.** From the first level of customs the village on the map changes: level 1 a shrine with an altar and olive trees, level 2 a temple, a tiled house and a shrine among the huts, level 3 a walled town with a gate, a temple and a stoa, the old huts whitewashed. The art is drawn by `doc/apoikia/art/make_hellenised_art.py` from the original pictures (settlements `*-greek1..3.png`).
-- **Citizens.** From level 2 the braves of the village become **Citizen Hoplites** (the unit `model.unit.nativeHoplite`, offence 2, defence 2, 6 hit points): one a season until half are, and at level 3 two a season until all are. Men born in or returning to a level 2 or 3 village are hoplites as well. Armed, mounted and dragoon hoplites have their own pictures (the mounted one is a *Hippeus*).
-- Hellenisation also still raises their fighting multiplier and arms the village (muskets at level 2, horses at level 3), so a Greek village is a dangerous neighbour: see *Perceived threat*.
+- **Computer polises.** Each season a computer polis has a 30% chance to court the least friendly people near it (within 10 tiles, not hostile) that owes it less than 100 favour: it takes up to 10 units of its most valuable surplus goods from the nearest colony's warehouse (keeping 6 in store, never food or arms) and either gives them as a gift (favour 1.5 times their value, and some of the alarm is soothed) or trades them (favour equal to their value). At war it calls its client tribes to arms, as a human polis can. Computer polises still take land by force.
